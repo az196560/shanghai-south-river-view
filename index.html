@@ -1,0 +1,76 @@
+<!doctype html><html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#f6f9f7">
+<title>上海滨江南段-视野模拟</title>
+<meta name="description" content="在上海黄浦江两岸，按板块、项目、楼栋与楼层比较窗景、历史价格和规划遮挡。">
+<link rel="stylesheet" href="./style.css">
+</head><body class="overview">
+<svg width="0" height="0" style="position:absolute" xmlns="http://www.w3.org/2000/svg"><defs>
+<symbol id="logo" viewBox="0 0 38 38"><g stroke="currentColor" stroke-width="2.5" stroke-linecap="round" fill="none"><path d="M6 23V10l8-4v14m5-2V4l7 4v10m5-2V12"/><path d="M3 29Q11 21 19 24T35 19M5 34Q11 28 19 30T33 26"/></g></symbol>
+<symbol id="cube" viewBox="0 0 24 24"><path d="m12 2 9 5v10l-9 5-9-5V7zM3 7l9 5 9-5M12 12v10"/></symbol>
+<symbol id="pane" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="17" rx="2"/><path d="M10 3v17M2 21h20M14 10l3-3m-3 7 4-4"/></symbol>
+<symbol id="split" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 2v20M6 12h3m6 0h3"/></symbol>
+<symbol id="map" viewBox="0 0 24 24"><path d="m2 6 7-3 6 3 7-3v15l-7 3-6-3-7 3zm7-3v15m6-12v15"/></symbol>
+<symbol id="info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.5"/></symbol>
+<symbol id="target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 2v3m0 14v3m-10-10h3m14 0h3"/></symbol>
+<symbol id="eye" viewBox="0 0 24 24"><path d="M2 12q10-16 20 0-10 16-20 0Z"/><circle cx="12" cy="12" r="3"/></symbol>
+<symbol id="layers" viewBox="0 0 24 24"><path d="m12 3 10 5-10 5L2 8zm-10 9 10 5 10-5M2 16l10 5 10-5"/></symbol>
+<symbol id="min" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+<symbol id="plus" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></symbol>
+<symbol id="hide" viewBox="0 0 24 24"><path d="M4 8V4h4m8 0h4v4M4 16v4h4m8 0h4v-4"/></symbol>
+<symbol id="close" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+<symbol id="house" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="1"/><path d="M11 3v7H3m8 5v6m5-10h5m-5-4v4"/></symbol>
+<symbol id="gear" viewBox="0 0 24 24"><path d="M3 7h4m4 0h10M3 17h10m4 0h4"/><circle cx="9" cy="7" r="2"/><circle cx="15" cy="17" r="2"/></symbol>
+</defs></svg>
+<header>
+ <div class="brand"><button id="home" aria-label="上海滨江南段-视野模拟" title="返回两岸总览"><svg><use href="#logo"/></svg><b>上海滨江南段-视野模拟</b></button><button id="browse" title="浏览沿江新盘">沿江新盘 <b id="nSites"></b>⌄</button></div>
+ <nav id="mode" class="seg"><button data-mode="air" class="on"><svg><use href="#cube"/></svg>鸟瞰</button><button data-mode="win"><svg><use href="#pane"/></svg>窗景</button><button data-mode="split"><svg><use href="#split"/></svg>规划对比</button></nav>
+ <div class="tools"><button id="openMap" title="查看控规地图"><svg><use href="#map"/></svg><span>控规地图</span></button><button id="about" title="资料与精度"><svg><use href="#info"/></svg><span>资料与精度</span></button></div>
+</header>
+<main id="stage"><canvas id="scene" aria-label="浦东前后滩及徐汇滨江三维模型，拖动旋转，滚轮或双指缩放" tabindex="0"></canvas>
+ <div id="markers"></div>
+ <div id="splitter" hidden><span>周边基底</span><span>叠加规划</span></div>
+ <div id="hud">
+  <div id="planBox"><button id="plan" aria-pressed="true"><svg><use href="#layers"/></svg><span>叠加规划</span><i class="switch"></i></button><button id="layersBtn" title="图层和情景设置"><svg><use href="#gear"/></svg></button></div>
+  <div id="layerMenu" class="paper" hidden>
+   <strong>图层与情景</strong><label><input id="labels" type="checkbox" checked>地标注记</label>
+   <div class="line"><span>推演高度</span><b id="percent">100%</b></div>
+   <input type="range" min="25" max="100" step="5" value="100" id="scale" aria-label="推演方案的高度比例">
+   <small id="scenario"></small><small><em></em>砂金色为推演体块，位置和轮廓为估算。高度比例作用于两岸塔楼。<button id="westInfo">西岸规划依据与视角 ↗</button></small>
+  </div>
+ </div>
+ <select id="area" aria-label="快速飞往"><option disabled selected>区域漫游</option><option value="1">前滩</option><option value="2">后滩</option><option value="3">徐汇滨江</option><option value="12">北侧租赁社区</option><option value="13">后滩站周边</option><option value="0">德州路沿江</option><option value="4">中能建总部</option><option value="5">金融城 D</option><option value="6">金融城全区</option><option value="7">金融城 C</option><option value="8">金融城 E</option><option value="9">金融城 F</option><option value="10">金融城 G</option><option value="11">西岸誉府</option></select><button id="westMap">西岸分区图</button><div id="rail">
+  <button id="compass" title="正北方向"><svg viewBox="0 0 40 40" id="needle"><text x="20" y="10" text-anchor="middle">N</text><path d="M20 13 26 32 20 27 14 32Z" fill="#135e58" stroke="none"/><path d="M20 13V27L14 32Z" fill="#85af9c" stroke="none"/></svg></button>
+  <div><button id="zoomin" title="放大"><svg><use href="#plus"/></svg></button><button id="zoomout" title="缩小"><svg><use href="#min"/></svg></button></div>
+  <div><button id="reset" title="还原视角"><svg><use href="#target"/></svg></button><button id="clear" title="全景 / 显示面板"><svg><use href="#hide"/></svg></button></div>
+ </div>
+ <div id="look" class="paper" hidden><div class="line"><b id="degrees"></b><span>水平视角内的可见江面角宽</span></div><div id="rays"></div><small id="occlude"></small></div>
+ <div id="hint">拖动旋转 · 双指缩放 · 点选住宅</div>
+ <div id="base"><span id="notes">规划推演 · 非交付实景</span><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a></div>
+ <div id="loading">载入两岸三维地图…</div>
+</main>
+<section id="directory" class="paper" aria-label="两岸项目总览">
+ <div class="line"><h1>黄浦江两岸</h1><button id="showAtlas">筛选项目</button></div>
+ <p id="inventory">前滩 · 后滩 · 世博 · 徐汇滨江</p>
+ <input type="search" id="lookup" placeholder="搜索楼盘、备案名或地址" aria-label="搜索项目" autocomplete="off">
+ <div id="districts"></div>
+ <div class="line" id="order"><b id="totalSites"></b><small>由北向南 · 估算岸距</small></div>
+ <div id="results"></div>
+</section>
+<aside id="panel" class="paper">
+ <button id="backToMap">两岸总览</button><button id="summary" title="展开或收起选房面板"><div><strong id="chosen">选择房源</strong><small id="sub"></small></div><svg><use href="#min"/></svg></button>
+ <div id="controls">
+ <div class="seg" id="phases"><button data-ph="1" class="on">一期 · 瑞耀名庭</button><button data-ph="2">二期 · 湾屿</button></div>
+ <div class="line" id="metaLine"><button id="details">项目资料</button><button id="peer" hidden>同层选楼</button><button id="heightMode" aria-pressed="false">显示楼高</button></div>
+ <div id="mini"></div>
+ <div class="fields"><label><span id="towerLabel">工程楼号</span><select id="tower"></select></label><label><span id="doorLabel">门牌与户位</span><select id="door"></select></label></div>
+ <div id="slots" aria-label="标准层户型分布"></div><button id="prices"></button><div class="line rangeTitle"><label for="floor"><span id="floorTitle">自然层</span> <b id="floorN"></b></label><span id="height"></span><button id="byFloor">逐层对比</button></div>
+ <div class="range"><button id="down" title="降低一层"><svg><use href="#min"/></svg></button><input type="range" id="floor" min="2" max="29" value="18"><button id="up" title="升高一层"><svg><use href="#plus"/></svg></button></div>
+ <div class="line" id="layoutline"><b id="layout"></b><button id="layoutBtn"><svg><use href="#house"/></svg><span id="btnName">户型与窗位</span></button></div>
+ <div id="windows" class="seg"></div>
+ <small id="uncertain"></small>
+ <button class="primary" id="enter"></button>
+ </div>
+</aside>
+<dialog id="dialog"><div class="line dialogTop"><h2 id="dialogTitle"></h2><button id="dismiss" title="关闭"><svg><use href="#close"/></svg></button></div><div id="content"></div></dialog>
+<script type="module" src="./app.js"></script>
+</body></html>
