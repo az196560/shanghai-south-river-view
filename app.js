@@ -746,9 +746,11 @@ function priceSheet(a){
      for(const btn of $$('#resultsSale [data-group]'))btn.onclick=()=>{resetFilters();[state.op,state.door]=btn.dataset.group.split('-');state.tab='rooms';render()}
      return
     }
+    const query=state.room.trim().replace(/室$/,'').trim()
+    const exactRoom=/^\d{3,}$/.test(query)
     const filtered=items.filter(x=>{
      const {b,r,g}=x
-     return (!state.op||g?.op===state.op)&&(!state.door||r[1]===+state.door)&&(!state.floor||+state.floor===r[0])&&(!state.building||state.building===b.building)&&String(r[2]).includes(state.room.trim())&&(!state.price||(state.price==='out'?mismatch(x):state.price==='priced'?!!r[4]:!r[4]))
+     return (!state.op||g?.op===state.op)&&(!state.door||r[1]===+state.door)&&(!state.floor||+state.floor===r[0])&&(!state.building||state.building===b.building)&&(exactRoom?String(r[2])===query:String(r[2]).includes(query))&&(!state.price||(state.price==='out'?mismatch(x):state.price==='priced'?!!r[4]:!r[4]))
     }).sort((x,y)=>Number(y.b.tower===q.key)-Number(x.b.tower===q.key)||x.r[1]-y.r[1]||y.r[0]-x.r[0]||String(x.r[2]).localeCompare(y.r[2]))
     const hasBasement=items.some(x=>x.r[8]!=null)
     $('resultsSale').innerHTML='<p>'+filtered.length+' 条 · '+filtered.filter(x=>x.r[4]).length+' 条有价</p>'+table(['楼栋','门牌','房号','自然层','建面 ㎡',...(hasBasement?['地下 ㎡']:[]),'单价 元/㎡','总价 万','来源 / 核对','开盘编号','户型','视野'],filtered.map(x=>{
