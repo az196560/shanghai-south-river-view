@@ -8,8 +8,8 @@ function add(ph,id,f,h,outline,doors,types,front){
  const w=Math.hypot(b[0]-a[0],b[1]-a[1]),u=b.map((x,i)=>(x-a[i])/w),v=[-u[1],u[0]]
  const d=Math.max(...p.map(q=>-(q[0]-a[0])*v[0]-(q[1]-a[1])*v[1]))
  const point=(t,s=0)=>a.map((x,i)=>x+w*u[i]*t+v[i]*s)
- const base=ph===1?1.15:3.35,min=f===4||ph===2&&['11','12西','12东'].includes(id)?1:2
- const pitch=(h-(min===2?4.5:0))/(f-min+1),level=n=>base+(min===2?4.5:0)+(n-min)*pitch
+ const base=ph===1?1.15:3.35,min=ph===2&&['13','15'].includes(id)?3:f===4||ph===2&&['11','12西','12东'].includes(id)?1:2
+ const podium=min===3?6.5:min===2?4.5:0,pitch=(h-podium)/(f-min+1),level=n=>base+podium+(n-min)*pitch
  towers.push({ph,id,key:ph+'-'+id,f,h,top:h+base,p,doors,types,w,u,v,d,point,base,min,pitch,level,c:point(.5,-d*.42),yaw:bearing(Math.atan2(v[0],-v[1])/DEG)})
 }
 const g=[[443,676],[498,712],[496,716],[516,729],[549,676],[523,660],[520,665],[510,659],[512,655],[465,626],[454,644],[468,653],[464,660],[456,655]]
@@ -32,8 +32,8 @@ add(2,'11',24,77.4,[[918,511],[1016,489],[1007,450],[974,457],[970,437],[944,442
 let wing=[[638,574],[736,552],[727,512],[692,520],[685,500],[665,504],[669,525],[630,534]]
 add(2,'12西',24,77.4,wing,[11,11],['C','D'])
 add(2,'12东',22,71.2,offset(wing,98,-22),[12,12],['D','C'])
-add(2,'13',24,80,[[500,428],[672,389],[662,345],[490,384]],[6,6,5,5],['A','B','B','A'])
-add(2,'15',24,80,[[775,365],[947,326],[938,282],[765,322]],[2,2,1,1],['A','B','B','A'])
+add(2,'13',25,80,[[500,428],[672,389],[662,345],[490,384]],[6,6,5,5],['A','B','B','A'])
+add(2,'15',25,80,[[775,365],[947,326],[938,282],[765,322]],[2,2,1,1],['A','B','B','A'])
 add(2,'2',4,16.55,[[669,845],[919,790],[909,749],[659,805]],Array(6).fill(0),Array(6).fill('S'))
 add(2,'1',4,16.55,[[944,784],[1111,746],[1101,706],[934,744]],Array(4).fill(0),Array(4).fill('S'))
 // Standard-floor insets give unequal facade shares. Absolute window positions are estimates.

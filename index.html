@@ -2,7 +2,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#f6f9f7">
 <title>上海滨江南段-视野模拟</title>
 <meta name="description" content="在上海黄浦江两岸，按板块、项目、楼栋与楼层比较窗景、历史价格和规划遮挡。">
-<link rel="stylesheet" href="./style.css">
+<link rel="stylesheet" href="./style.css?v=20261215">
 </head><body class="overview">
 <svg width="0" height="0" style="position:absolute" xmlns="http://www.w3.org/2000/svg"><defs>
 <symbol id="logo" viewBox="0 0 38 38"><g stroke="currentColor" stroke-width="2.5" stroke-linecap="round" fill="none"><path d="M6 23V10l8-4v14m5-2V4l7 4v10m5-2V12"/><path d="M3 29Q11 21 19 24T35 19M5 34Q11 28 19 30T33 26"/></g></symbol>
@@ -26,7 +26,7 @@
  <nav id="mode" class="seg"><button data-mode="air" class="on"><svg><use href="#cube"/></svg>鸟瞰</button><button data-mode="win"><svg><use href="#pane"/></svg>窗景</button><button data-mode="split"><svg><use href="#split"/></svg>规划对比</button></nav>
  <div class="tools"><button id="openMap" title="查看控规地图"><svg><use href="#map"/></svg><span>控规地图</span></button><button id="about" title="资料与精度"><svg><use href="#info"/></svg><span>资料与精度</span></button></div>
 </header>
-<main id="stage"><canvas id="scene" aria-label="浦东前后滩及徐汇滨江三维模型，拖动旋转，滚轮或双指缩放" tabindex="0"></canvas>
+<main id="stage"><canvas id="scene" aria-label="浦东前后滩及徐汇滨江三维模型，拖动平移，右键或双指旋转，滚轮或双指缩放" tabindex="0"></canvas>
  <div id="markers"></div>
  <div id="splitter" hidden><span>周边基底</span><span>叠加规划</span></div>
  <div id="hud">
@@ -38,13 +38,13 @@
    <small id="scenario"></small><small><em></em>砂金色为推演体块，位置和轮廓为估算。高度比例作用于两岸塔楼。<button id="westInfo">西岸规划依据与视角 ↗</button></small>
   </div>
  </div>
- <select id="area" aria-label="快速飞往"><option disabled selected>区域漫游</option><option value="1">前滩</option><option value="2">后滩</option><option value="3">徐汇滨江</option><option value="12">北侧租赁社区</option><option value="13">后滩站周边</option><option value="0">德州路沿江</option><option value="4">中能建总部</option><option value="5">金融城 D</option><option value="6">金融城全区</option><option value="7">金融城 C</option><option value="8">金融城 E</option><option value="9">金融城 F</option><option value="10">金融城 G</option><option value="11">西岸誉府</option></select><button id="westMap">西岸分区图</button><div id="rail">
+ <div id="rail">
   <button id="compass" title="正北方向"><svg viewBox="0 0 40 40" id="needle"><text x="20" y="10" text-anchor="middle">N</text><path d="M20 13 26 32 20 27 14 32Z" fill="#135e58" stroke="none"/><path d="M20 13V27L14 32Z" fill="#85af9c" stroke="none"/></svg></button>
   <div><button id="zoomin" title="放大"><svg><use href="#plus"/></svg></button><button id="zoomout" title="缩小"><svg><use href="#min"/></svg></button></div>
   <div><button id="reset" title="还原视角"><svg><use href="#target"/></svg></button><button id="clear" title="全景 / 显示面板"><svg><use href="#hide"/></svg></button></div>
  </div>
  <div id="look" class="paper" hidden><div class="line"><b id="degrees"></b><span>水平视角内的可见江面角宽</span></div><div id="rays"></div><small id="occlude"></small></div>
- <div id="hint">拖动旋转 · 双指缩放 · 点选住宅</div>
+ <div id="hint">拖动平移 · 双指缩放或旋转</div>
  <div id="base"><span id="notes">规划推演 · 非交付实景</span><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a></div>
  <div id="loading">载入两岸三维地图…</div>
 </main>
@@ -72,5 +72,5 @@
  </div>
 </aside>
 <dialog id="dialog"><div class="line dialogTop"><h2 id="dialogTitle"></h2><button id="dismiss" title="关闭"><svg><use href="#close"/></svg></button></div><div id="content"></div></dialog>
-<script type="module" src="./app.js"></script>
+<script type="module" src="./app.js?v=20261215"></script>
 </body></html>

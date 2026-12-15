@@ -5,7 +5,7 @@ const [projects,city,h,db]=['projects','city','heights','prices'].map(x=>JSON.pa
 districtData(projects,city,h)
 let map=world(city,h)
 assert.equal(new Set(projects.map(a=>a.zone)).size,6)
-assert.equal(projects.length,37)
+assert.equal(projects.length,38)
 let seen=new Set(),priced=0,pictures=0,matched=0
 for(let [i,batches] of Object.entries(db))for(let b of batches){
  let a=projects[i]

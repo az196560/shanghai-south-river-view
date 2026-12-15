@@ -1,10 +1,11 @@
+import {gestures,panDelta} from './gestures.js'
 import {parcels,streets} from './west.js'
 import {west,DEG,vec,projects,districtData,position,towardWater,clamp,bearing,lots,blocks,lookup,slot,unit,eye,names,phases,marks,towers,refs,world,scan,stats,hits} from './model.js'
 import {Scene} from './scene.js'
 const $=s=>document.getElementById(s),$$=s=>Array.from(document.querySelectorAll(s)),icon=id=>'<svg><use href="#'+id+'"/></svg>',mobile=()=>innerWidth<=760
 const link=(url,s)=>'<a target="_blank" rel="noopener noreferrer" href="'+url+'">'+s+'</a>'
-const get=file=>fetch('./'+file+'.json').then(r=>r.json())
-let sales={}
+const get=file=>fetch('./'+file+'.json?v=20261215').then(r=>r.json())
+let sales={},registry={doors:[],retired:[]}
 let overview=true,chosenZone='全部',nextMode='air'
 let q={key:'',k:0,f:18,eye:1.6,shift:0,win:0,layout:'',flip:false}
 let showHeights=false,filter='',region='全部',band='全部',currentSite,selectedYear='全部'
@@ -73,7 +74,7 @@ function refresh(floorOnly=false){
  set('uncertain',t.key==='1-5'?'19、20 号按户型匹配，东西位置待核':unsure)
  $('enter').innerHTML=mode==='air'?icon('eye')+'进入窗景':mobile()?icon('eye')+'查看窗景':icon('cube')+'返回鸟瞰'
  $('plan').setAttribute('aria-pressed',plan);$('plan').disabled=mode==='split';show('planBox',mode!=='split');show('layerMenu',false)
- show('area',mode==='air');show('westMap',mode==='air');show('splitter',mode==='split');show('hint',mode==='air');show('look',mode!=='air')
+ show('splitter',mode==='split');show('hint',mode==='air');show('look',mode!=='air')
  set('notes',currentSite.trial?'住宅与灰蓝配套均为推演 · 两组都计入':(plan||mode==='split'?'砂金色为规划推演':'周边基底')+' · 窗景估算')
  $('openMap').title=overview?'查看项目分布':'查看控规地图'
  $('openMap').querySelector('span').textContent=overview?'两岸地图':'控规地图'
@@ -84,7 +85,7 @@ function choose(key,k=0){
  const wasHome=overview
  if(wasHome&&lookup(key)){
   overview=false;document.body.classList.remove('overview')
-  set('hint','拖动旋转 · 双指缩放 · 点选住宅')
+  set('hint',mapHint())
  }
  let t=lookup(key)
  if(!t)return
@@ -188,7 +189,7 @@ function render(){
    view=makeView(ww,hh);scene.render(vert?0:i*ww,vert?i*hh:0,ww,hh,view,q,!!i,scale)
   }
  }else{
-  view=makeView(w,h)
+  scene.panHeight=h;view=makeView(w,h)
   // Off-axis framing keeps the selected location centered beside the inspector.
   scene.render(0,0,W,H,{...view,shift:[left,bottom]},q,plan,scale)
   points(view,0)
@@ -261,43 +262,36 @@ function events(){
  $('enter').onclick=()=>{if(mode!=='air'&&mobile())compact(true);else setMode(mode==='air'?'win':'air')}
  $('clear').onclick=()=>{document.body.classList.toggle('clean');draw()}
  $('reset').onclick=reset
- $('area').onchange=e=>{visit(+e.target.value);e.target.selectedIndex=0}
  $('zoomin').onclick=()=>zoomBy(1.25);$('zoomout').onclick=()=>zoomBy(.8)
  $('compass').onclick=()=>{yaw=0;draw()}
  $('plan').onclick=()=>{plan=!plan;refresh()}
  $('layersBtn').onclick=()=>show('layerMenu',$('layerMenu').hidden)
  $('labels').onchange=draw
- $('westMap').onclick=$('westInfo').onclick=westGuide
+ $('westInfo').onclick=westGuide
  $('scale').oninput=e=>{scale=+e.target.value/100;bar(e.target);set('percent',e.target.value+'%');set('scenario','总部约 '+Math.round(195*scale)+' m，金融城 D 主塔约 '+Math.round(290*scale)+' m。上钢沿江约 '+Math.round(24*scale)+' m，后排约 '+Math.round(48*scale)+' m。东侧最高约 '+Math.round(96*scale)+' m，北侧约 '+Math.round(168*scale)+' m。')}
  $('scale').onchange=()=>{if(!plan){plan=true;$('plan').setAttribute('aria-pressed',true);set('notes','砂金色为规划推演 · 窗景估算')}draw()}
  $('scale').oninput({target:$('scale')})
  $('byFloor').onclick=byFloor;$('openMap').onclick=()=>overview?atlas():openMap;$('about').onclick=about;$('layoutBtn').onclick=layout
  $('dismiss').onclick=()=>$('dialog').close()
  $('dialog').onclick=e=>{if(e.target===$('dialog')&&e.target.getBoundingClientRect().left>e.clientX)$('dialog').close()}
- let el=$('scene'),ptr=new Map(),moved=false,dist=0
- const span=()=>{let [a,b]=[...ptr.values()];return Math.hypot(a.x-b.x,a.y-b.y)}
- el.onpointerdown=e=>{show('layerMenu',false);el.setPointerCapture(e.pointerId);ptr.set(e.pointerId,e);moved=ptr.size>1;if(moved)dist=span()}
- el.onpointermove=e=>{
-  if(!ptr.has(e.pointerId))return
-  let a=ptr.get(e.pointerId),dx=e.x-a.x,dy=e.y-a.y
-  if(!moved&&Math.hypot(dx,dy)<3)return
-  moved=true;ptr.set(e.pointerId,e)
-  if(ptr.size>1){let d=span();if(d>10&&dist>10)zoomBy(d/dist);dist=d;return}
-  if(mode==='air'&&(e.shiftKey||e.buttons===2)){
-   let [x,z]=vec(yaw);ax-=(-z*dx-x*dy)*distance/750;az-=(x*dx-z*dy)*distance/750
-  }else{
+ const el=$('scene')
+ gestures(el,{
+  air:()=>mode==='air',start:()=>show('layerMenu',false),scale:zoomBy,tap:pick,
+  pan(dx,dy){
+   const [x,z]=panDelta(dx,dy,yaw,pitch,distance,lastLook?.vf||50,scene.panHeight||el.clientHeight)
+   ax+=x;az+=z;draw()
+  },
+  turn(dx,dy){
    yaw=bearing(yaw-dx*(mode==='air'?.27:.2/zoom));pitch=clamp(pitch+dy*(mode==='air'?.17:.16/zoom),mode==='air'?-89:-76,mode==='air'?-5:70)
+   draw()
   }
-  draw()
- }
- el.onpointerup=e=>{if(!moved&&ptr.size===1)pick(e.x,e.y);ptr.delete(e.pointerId)}
- el.onpointercancel=e=>ptr.delete(e.pointerId);el.oncontextmenu=e=>e.preventDefault()
+ })
  el.addEventListener('wheel',e=>{e.preventDefault();zoomBy(Math.exp(-clamp(e.deltaY,-250,250)*.0015))},{passive:false})
  el.onkeydown=e=>{if(e.key==='ArrowLeft')yaw-=5;else if(e.key==='ArrowRight')yaw+=5;else if(e.key==='ArrowUp')floor(q.f+1);else if(e.key==='ArrowDown')floor(q.f-1);else return;e.preventDefault();draw()}
 }
 async function start(){
- let [d,h,p,a,records]=await Promise.all(['city','heights','plans','projects','prices'].map(get))
- sales=records
+ let [d,h,p,a,records,official]=await Promise.all(['city','heights','plans','projects','prices','registry'].map(get))
+ sales=records;registry=official
  $('prices').onclick=()=>priceSheet(currentSite)
  districtData(a,d,h);for(const row of a)row.distance=towardWater([row.x,row.z],d.river).dist;set('nSites',projects.length)
  map=world(d,h);urls=p;scene=new Scene($('scene'),map)
@@ -531,11 +525,12 @@ function externalLayout(){
  $('apply').onclick=()=>{$('dialog').close();setMode('win')}
 }
 function ordered(){return [...projects].sort((a,b)=>a.z-b.z||a.x-b.x)}
+function mapHint(){return mobile()?'单指平移 · 双指缩放或旋转':'拖动平移 · 右键旋转 · 滚轮缩放'}
 function home(){
  overview=true;nextMode='air';showHeights=false
  document.body.classList.remove('clean');document.body.classList.add('overview')
  chosenZone='全部';$('lookup').value='';q.key=ordered()[0].keys[0];q.k=0;q.f=Math.min(18,lookup(q.key).f);q.manual=null;q.win=0;q.layout='';q.flip=false;q.shift=0
- setMode('air');set('hint','拖动旋转 · 缩放地图 · 点选住宅')
+ setMode('air');set('hint',mapHint())
  set('inventory',new Set(projects.map(a=>a.zone)).size+' 个板块 · '+projects.length+' 个项目及分区 · '+projects.reduce((s,a)=>s+recordsFor(a).length,0)+' 条分户记录')
  directory()
 }
@@ -674,18 +669,39 @@ function peers(){
 }
 
 function recordsFor(a){
- return (sales[a.index]||[]).flatMap(b=>b.rows.map(r=>({b,r})))
+ return (sales[a.index]||[]).filter(b=>!b.review).flatMap(b=>b.rows.map(r=>({b,r})))
 }
 function priceLabel(a){
  const rows=recordsFor(a),hit=rows.find(({b,r})=>b.tower===q.key&&r[7]===q.k&&r[0]===q.f)
- set('prices',hit&&!q.layout?'分户价表 · '+hit.r[3]+'㎡ · 约 '+hit.r[5]+' 万 ›':'分户价表与户型 · '+(rows.length?rows.length+' 条':'待补价格')+' ›')
+ set('prices',hit&&!q.layout?'分户价表 · '+hit.r[3]+'㎡ · 约 '+hit.r[5]+' 万 ›':'分户价表与户型 · '+(rows.length?rows.length+' 条':registry.doors.some(g=>g.i===a.index)?'官网批次':'待补价格')+' ›')
 }
 function priceSheet(a){
- const rows=recordsFor(a),list=sales[a.index]||[],priced=rows.filter(x=>x.r[4]).length
- let state={building:'',door:'',floor:'',room:'',model:a.keys.includes(q.key)?q.key:a.keys[0],f:q.f,table:!!rows.length}
- const money=n=>n==null?'—':n.toLocaleString('zh-CN',{maximumFractionDigits:2})
+ const groups=registry.doors.filter(g=>g.i===a.index)
+ const all=sales[a.index]||[], old=a.index===1?registry.retired:all.filter(b=>b.review)
+ const main=all.filter(b=>!b.review),hasRegister=groups.length>0
+ const state={model:a.keys.includes(q.key)?q.key:a.keys[0],f:q.f,tab:main.length?'rooms':hasRegister?'official':'model',door:'',op:'',building:'',floor:'',room:'',price:''}
+ const money=(n,digits=2)=>n==null?'—':n.toLocaleString('zh-CN',{maximumFractionDigits:digits})
  const img=i=>a.photos[i]?'<button data-pic="'+i+'">参考图</button>':'—'
  const view=(key,k,f)=>key&&lookup(key)&&f<=lookup(key).f&&f>=lookup(key).min?'<button data-look="'+key+'" data-slot="'+(k??0)+'" data-floor="'+f+'">'+(k==null?'同层模拟':'看窗景')+'</button>':'—'
+ const source=g=>'https://www.fangdi.com.cn/new_house/new_house_detail.html?project_id='+g.pid
+ const byDoor=(b,n)=>groups.find(g=>g.d===n&&(!b.op||b.op===g.op))
+ const flatten=list=>list.flatMap(b=>b.rows.map(r=>({b,r,g:byDoor(b,r[1])})))
+ const primary=flatten(main)
+ const rows=primary.slice()
+ for(const g of groups)for(const [f,no] of g.rooms||[]){
+  if(rows.some(x=>x.g===g&&x.r[2]===no))continue
+  const b={building:g.model,op:g.op,url:source(g),registryOnly:true}
+  rows.push({g,b,r:[f,g.d,no,null,null,null,null]})
+ }
+ const priceCount=primary.filter(x=>x.r[4]).length
+ const archived=flatten(old)
+ const resetFilters=()=>Object.assign(state,{door:'',op:'',building:'',floor:'',room:'',price:''})
+ const unique=xs=>Array.from(new Set(xs))
+ const select=(key,title,options)=>'<select data-filter="'+key+'" aria-label="'+title+'">'+opt('',title)+options.map(([v,n])=>opt(esc(v),esc(n))).join('')+'</select>'
+ const ops=unique(groups.map(g=>g.op)).map(o=>[o,groups.find(g=>g.op===o).date+' · '+o])
+ const mismatch=x=>x.g&&x.r[4]!=null&&(x.r[4]<x.g.l||x.r[4]>x.g.h)
+ const table=(headers,items)=>'<div class="scrollSales"><table><thead><tr>'+headers.map(s=>'<th>'+s+'</th>').join('')+'</tr></thead><tbody id="saleRows">'+(items.join('')||'<tr><td colspan="'+headers.length+'">暂无匹配记录，可清空筛选。</td></tr>')+'</tbody></table></div>'
+ const tr=(cells,cls='')=>'<tr class="'+cls+'">'+cells.map(x=>'<td>'+x+'</td>').join('')+'</tr>'
  function bind(){
   bindPhotos(a,render)
   for(const btn of $$('#content [data-look]'))btn.onclick=()=>{
@@ -694,13 +710,14 @@ function priceSheet(a){
   }
  }
  function render(){
-  dialog('分户价表与户型','<div class="ledger"><select id="saleSite" aria-label="选择楼盘">'+ordered().map(p=>opt(p.index,p.name+' · '+(recordsFor(p).length||'待补'))).join('')+'</select><div class="switches"><button id="saleTab" aria-pressed="'+state.table+'">房号与价格</button><button id="modelTab" aria-pressed="'+!state.table+'">逐层户型</button></div><strong>'+a.zone+'　'+rows.length+' 条分户记录 · '+priced+' 条有价格</strong><div id="saleBody"></div><details><summary>查看来源与估算说明</summary><p>仅收录已找到的部分批次。价格为历史公开资料，未逐户核对官方备案。房天下总价按原表显示，单价保留至两位小数。转载价表总价按建面乘单价折算。自然层按表格层序整理，房号保留跳号。图纸按户型或相近面积匹配，门牌方向、窗位待核。</p>'+
-  list.map(b=>link(b.url,esc(b.building+' · '+(b.source||'房天下')))).join('　')+'　'+link('https://www.fangdi.com.cn/new_house/new_house.html','上海网上房地产')+'<p>'+a.links.filter(([n])=>/价表|户型|房源|楼栋/.test(n)).map(([n,u])=>link(u,esc(n))).join('　')+'</p></details></div>'+galleries(a))
+  const tabs=[['rooms','房号与价格'],...(hasRegister?[['official','官网批次']]:[]),['model','逐层户型'],...(archived.length?[['old','待核旧表']]:[])]
+  const text=priceCount+' 条有价'+(hasRegister?'　·　已核对 '+ops.length+' 个开盘编号，覆盖 '+groups.reduce((n,g)=>n+g.c,0)+' 套住宅':'')
+  dialog('分户价表与户型','<div class="ledger"><select id="saleSite" aria-label="选择楼盘">'+ordered().map(p=>opt(p.index,p.name+' · '+(recordsFor(p).length||'待补价格'))).join('')+'</select><div class="switches">'+tabs.map(([k,t])=>'<button data-tab="'+k+'" aria-pressed="'+(state.tab===k)+'">'+t+'</button>').join('')+'</div><strong>'+esc(a.alias)+'　'+text+'</strong><div id="saleBody"></div><details><summary>价格来源与核对方法</summary><p>官网批次按预售证、开盘编号、门牌分组。分户单价取自下列公开价表或房天下。门牌核对指套数、总建面、最高最低报价与官网一致，且逐一核对室号。所有报价均为历史参考，不代表成交价。未按均价推算分户价格。户型图、左右和窗位仍可能为模拟。联列单户总价和历史转载总价按单价与建面折算。</p>'+
+    unique([...all,...old].map(b=>link(b.url,esc(b.building+' · '+(b.source||'房天下'))))).join('　')+'<p>'+a.links.filter(([n])=>/价表|户型|房源|楼栋/.test(n)).map(([n,u])=>link(u,esc(n))).join('　')+'</p></details></div>'+galleries(a))
   val('saleSite',a.index);$('saleSite').onchange=e=>priceSheet(projects[+e.target.value])
-  $('saleTab').onclick=()=>{state.table=true;render()}
-  $('modelTab').onclick=()=>{state.table=false;render()}
+  for(const btn of $$('.ledger [data-tab]'))btn.onclick=()=>{resetFilters();state.tab=btn.dataset.tab;render()}
   let box=$('saleBody')
-  if(!state.table){
+  if(state.tab==='model'){
    const t=lookup(state.model)
    state.f=clamp(state.f,t.min,t.f)
    box.innerHTML='<div class="filters"><select aria-label="模拟楼栋" id="modelB">'+a.keys.map(key=>opt(key,keyName(lookup(key)))).join('')+'</select><select aria-label="模拟楼层" id="modelF">'+Array.from({length:t.f-t.min+1},(_,j)=>opt(t.f-j,(t.f-j)+' 层')).join('')+'</select></div><p>'+(t.sampling?'仅有立面观察点，房号与左右位置未核实。':'标准层户型仅供参考，未核实的楼层可能有变化。')+'</p>'+t.types.map((_,k)=>{
@@ -711,19 +728,40 @@ function priceSheet(a){
    val('modelB',t.key);val('modelF',state.f)
    $('modelB').onchange=e=>{state.model=e.target.value;render()}
    $('modelF').onchange=e=>{state.f=+e.target.value;render()}
-  }else if(rows.length){
-   box.innerHTML='<div class="filters"><select id="saleB" aria-label="价表楼栋"><option value="">全部楼栋</option>'+list.map(b=>opt(b.building,b.building)).join('')+'</select><select aria-label="号或单元" id="saleD"><option value="">全部单元</option>'+[...new Set(rows.map(x=>x.r[1]))].filter(Boolean).sort((x,y)=>x-y).map(n=>opt(n,n+' 号 / 单元')).join('')+'</select><select aria-label="自然层" id="saleF"><option value="">全部楼层</option>'+[...new Set(rows.map(x=>x.r[0]))].sort((x,y)=>y-x).map(f=>opt(f,f+' 层')).join('')+'</select><input id="saleR" placeholder="输入房号" type="search" aria-label="房号"></div><p id="matches"></p><div class="scrollSales"><table><thead><tr>'+['楼栋','号/单元','房号','自然层','建面 ㎡','单价 元/㎡','总价 万','户型','视野'].map(s=>'<th>'+s+'</th>').join('')+'</tr></thead><tbody id="saleRows"></tbody></table></div>'
+
+  }else{
+   const official=state.tab==='official',historic=state.tab==='old',items=historic?archived:rows
+   const numbers=xs=>unique(xs.filter(Boolean)).sort((a,b)=>a-b)
+   const doors=numbers(official?groups.map(g=>g.d):items.map(x=>x.r[1]))
+   const field=(key,title,options)=>options.length?select(key,title,options):''
+   const hint=historic?'旧表与官网套数、室号或面积不符。已停用这些记录的窗景联动，橙色为报价越界。':official?'按开盘单元列出住宅。点击门牌查看已收录的房号，未取得的分户价格留空。':a.index===37?'首批 62 套 · 预字 0000334 号。建面按地上计，地下另列。楼栋位置按总图估算。':a.index===1?'6 号已核对整门牌。20 号仅收录价表第一页。旧表不再关联房号。':a.index===35?'联列住宅按独立门牌列示。二期复式按起始层记录，地下面积单列。':'单价为历史公开报价。点击楼栋查看原始资料。'
+   box.innerHTML='<p>'+hint+'</p><div class="filters">'+field('op','全部批次',ops)+field('door','全部门牌',doors.map(d=>[d,d+' 号']))+(official?'':field('building','全部楼栋',unique(items.map(x=>x.b.building)).map(b=>[b,b]))+field('floor','全部楼层',numbers(items.map(x=>x.r[0])).map(f=>[f,f+' 层']))+select('price','全部记录',[['priced','仅有价格'],['missing','价格待补'],...(historic?[['out','报价越界']]:[])])+'<input data-filter="room" placeholder="输入房号" type="search" aria-label="房号">')+'<button id="clearSale">清空筛选</button></div><div id="resultsSale"></div>'
    function update(){
-    const selected=rows.filter(({b,r})=>(!state.building||b.building===state.building)&&(!state.door||+state.door===r[1])&&(!state.floor||+state.floor===r[0])&&String(r[2]).includes(state.room.trim())).sort((x,y)=>Number(y.b.tower===q.key)-Number(x.b.tower===q.key)||list.indexOf(x.b)-list.indexOf(y.b)||y.r[0]-x.r[0]||x.r[1]-y.r[1])
-    set('matches',selected.length+' 条 · 历史公开资料，非成交价。'+(list[0].source?'总价按单价折算。':'')+'窗位为模拟，点击楼栋查来源。')
-    $('saleRows').innerHTML=selected.map(({b,r:[f,n,no,area,price,total,pic,k]})=>'<tr class="'+(b.tower===q.key&&k===q.k&&f===q.f?'chosen':'')+'">'+[link(b.url,esc(b.building)),n||'—',no,f,area.toFixed(2),money(price),money(total),img(pic),view(b.tower,k,f)].map(v=>'<td>'+v+'</td>').join('')+'</tr>').join('')
-    $('saleRows').parentNode.parentNode.scrollTop=0;bind()
+    if(official){
+     let gs=groups.filter(g=>(!state.op||g.op===state.op)&&(!state.door||g.d===+state.door))
+     $('resultsSale').innerHTML='<p>'+gs.length+' 个门牌 · '+gs.reduce((n,g)=>n+g.c,0)+' 套 · '+money(gs.reduce((n,g)=>n+g.s,0))+' ㎡</p>'+table(['门牌','楼栋参考','开盘日期 / 编号','预售证简号','已收价 / 官网套数','总建面 ㎡','报价 元/㎡','核对说明'],gs.map(g=>{
+      const n=rows.filter(x=>x.g===g),priced=n.filter(x=>x.r[4]).length
+      return tr([n.length?'<button data-group="'+g.op+'-'+g.d+'">'+g.d+' 号 ›</button>':g.d+' 号',g.model,g.date+' / '+link(source(g),g.op),g.lic,priced+' / '+g.c,money(g.s),money(g.l)+' – '+money(g.h),g.note||'分户价待核'])
+     }))
+     for(const btn of $$('#resultsSale [data-group]'))btn.onclick=()=>{resetFilters();[state.op,state.door]=btn.dataset.group.split('-');state.tab='rooms';render()}
+     return
+    }
+    const filtered=items.filter(x=>{
+     const {b,r,g}=x
+     return (!state.op||g?.op===state.op)&&(!state.door||r[1]===+state.door)&&(!state.floor||+state.floor===r[0])&&(!state.building||state.building===b.building)&&String(r[2]).includes(state.room.trim())&&(!state.price||(state.price==='out'?mismatch(x):state.price==='priced'?!!r[4]:!r[4]))
+    }).sort((x,y)=>Number(y.b.tower===q.key)-Number(x.b.tower===q.key)||x.r[1]-y.r[1]||y.r[0]-x.r[0]||String(x.r[2]).localeCompare(y.r[2]))
+    const hasBasement=items.some(x=>x.r[8]!=null)
+    $('resultsSale').innerHTML='<p>'+filtered.length+' 条 · '+filtered.filter(x=>x.r[4]).length+' 条有价</p>'+table(['楼栋','门牌','房号','自然层','建面 ㎡',...(hasBasement?['地下 ㎡']:[]),'单价 元/㎡','总价 万','来源 / 核对','开盘编号','户型','视野'],filtered.map(x=>{
+     let {b,r:[f,n,no,area,price,total,pic,k,base],g}=x
+     let status=historic?(mismatch(x)?'<b style="color:#b3471e">报价越界</b>':'旧表待核'):b.single?'官网单套':b.exact?'价表 · 门牌核对':b.sheet?'公示表转载':b.registryOnly?'官网房号 · 待补价':price?'历史参考':'待补价'
+     return tr([link(b.url,esc(b.building)),n||'—',esc(no),f,area?.toFixed(2)??'—',...(hasBasement?[money(base)]:[]),money(price),money(total,4),status,g?link(source(g),g.op):'—',img(pic),historic?'—':view(b.tower,k,f)],b.tower===q.key&&k===q.k&&f===q.f?'chosen':'')
+    }))
+    bind()
    }
-   for(let [id,key] of [['saleB','building'],['saleD','door'],['saleF','floor'],['saleR','room']]){
-    val(id,state[key]);$(id).oninput=e=>{state[key]=e.target.value;update()}
-   }
+   for(let el of $$('#saleBody [data-filter]')){let key=el.dataset.filter;el.value=state[key];el.oninput=()=>{state[key]=el.value;update()}}
+   $('clearSale').onclick=()=>{resetFilters();render()}
    update()
-  }else box.innerHTML='<p>暂无可核对的分户价表。可切换到逐层户型查看模型。</p>'
+  }
   bind()
  }
  render()
