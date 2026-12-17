@@ -1,8 +1,18 @@
 # 上海滨江南段-视野模拟
 
-交互式三维地图，探索黄浦江两岸的住宅窗景。首页按由北向南的顺序展示前滩、前滩南、后滩、世博和徐汇滨江南北两段的 40 个项目及分区。可选择楼栋、自然层与户位，比较现有建筑和规划情景下的视野。
+交互式三维地图，探索黄浦江两岸的住宅窗景。首页按由北向南的顺序展示前滩、前滩南、后滩、世博和徐汇滨江南北两段的 41 个项目及分区。可选择楼栋、自然层与户位，比较现有建筑和规划情景下的视野。
 
-[打开网站](https://az196560.github.io/shanghai-south-river-view/) · [沿江新盘](https://az196560.github.io/shanghai-south-river-view/#atlas) · [西岸分区图](https://az196560.github.io/shanghai-south-river-view/#west)
+[打开网站](https://az196560.github.io/shanghai-south-river-view/) · [沿江新盘](https://az196560.github.io/shanghai-south-river-view/#atlas) · [中海·云锦华庭](https://az196560.github.io/shanghai-south-river-view/#site=41)
+
+## 两岸街坊与地标
+
+[徐汇滨江北段](https://az196560.github.io/shanghai-south-river-view/#bank=north) · [徐汇滨江南段](https://az196560.github.io/shanghai-south-river-view/#bank=westbank) · [前滩](https://az196560.github.io/shanghai-south-river-view/#bank=qiantan) · [后滩](https://az196560.github.io/shanghai-south-river-view/#bank=houtan) · [浦东世博](https://az196560.github.io/shanghai-south-river-view/#bank=expo)
+
+在片区目录中切换住宅、商业、公园、文体和街坊。可按名称定位 61 处场所，也可从街坊列表进入周围建筑，选择立面参考点和高度，比较江面遮挡。周边建筑按约 3.8 米折算参考层，不能据此判断室号、可售户数或真实楼层。双子山按两座山峰分层模拟，山体参与遮挡。场馆屋面、绿化与步道为示意，视线计算采用简化建筑体块。
+
+[街坊索引](streetBlocks.js) 从地图道路切分，按五个浏览范围取舍并简化，以米储存本地平面坐标。徐汇北段 46 个、南段 112 个、前滩 49 个、后滩 36 个、世博 68 个。索引只供浏览，无法替代法定地块边界或完整的控规清单。规划对比只计算已录入的推演体块。设计方案、遥感和地图采集时间不同，图上基底可能与现场有差异。片区资料见 [banks.js](banks.js)。
+
+[中海·云锦华庭](https://az196560.github.io/shanghai-south-river-view/#site=41) 对应 WS5 单元 188N-I-21 地块。按公开工程图和销售分布图，将 13 幢拆为 4 幢洋房、20 个联排单元和 2 组叠拼。叠拼切换楼层时显示对应的上叠或下叠编号。洋房的标准面积参考与底复、顶复分开处理。地块、项目名称和许可见徐汇区公示，图纸为公开转载，坐标、层高、窗位及镜像均为估算，销售编号暂未逐户对应网上房地产记录。资料见 [yunjin.js](yunjin.js)。
 
 ## 前滩南
 
@@ -40,8 +50,9 @@ for test in tests/*.mjs; do node "$test" || exit 1; done
 
 ## 数据与许可
 
-- 道路、水系、绿地与建筑轮廓基于 [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright)，适用 ODbL。处理后的数据见 [city.json](city.json)。
+- 道路、水系、绿地与建筑轮廓基于 [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright)，适用 ODbL。处理后的数据见 [city.json](city.json) 和 [streetBlocks.js](streetBlocks.js)。
 - 部分建筑高度来自 Zhu 等的 [GlobalBuildingAtlas](https://github.com/zhu-xlab/GlobalBuildingAtlas)，通过 [Taylor Geospatial](https://source.coop/tge-labs/globalbuildingatlas-lod1) 分发。按地图建筑编号匹配并取整至 0.1 米。见 [heights.json](heights.json)，适用 [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/)，仅供非商业研究。
+- [outlines.js](outlines.js) 补入 929 个来自上述 GlobalBuildingAtlas LoD1 的遥感轮廓与估高，同样适用 CC BY-NC 4.0。源分片为 e120_n35_e125_n30，经过范围裁剪、重叠筛选与简化，记录顺序为高度、平面坐标序列和片区索引，长度单位为分米。
 - [Three.js 使用 MIT 许可](three-license.txt)。其余第三方图纸与资料的权利归各自权利人所有，来源收录于 [项目资料](projects.json)、[户型来源](plans.json) 和 [分户资料](prices.json)。
 
 户型与总图通过外部来源展示，原始文件未收录到本仓库。若图片无法加载，请点击资料页的来源链接。

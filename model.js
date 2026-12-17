@@ -1,3 +1,5 @@
+import {cityLayers,refineSites,greens} from './banks.js'
+import {addYunjin} from './yunjin.js'
 import {sanlin,southContext,channels,parks,southScenario} from './sanlin.js'
 import {refine} from './houtan.js'
 import {mapped,scheme,geo} from './west.js'
@@ -42,8 +44,11 @@ for (const t of towers) {
  let tag=t.types.join(' ')
  t.cuts=({'A B B A':t.ph===1?[0,.18,.50,.82,1]:[0,.25,.5,.75,1],'C B B A':[0,.29,.57,.85,1],'D1 D2 D2 D1':[0,.25,.5,.75,1],'F E':[0,.56,1],'H J':[0,.55,1]})[tag]||Array.from({length:t.types.length+1},(_,k)=>k/t.types.length)
 }
-export const lookup=key=>towers.find(t=>t.key===key),names=['','一期','二期'],phases=['','瑞耀名庭','润耀华庭 · 湾屿']
+const observations=new Map()
+export const lookup=key=>observations.get(key)||towers.find(t=>t.key===key),names=['','一期','二期'],phases=['','瑞耀名庭','润耀华庭 · 湾屿']
 export function position(t,k){
+ if(t.model?.pair)return '叠拼视点'
+ if(t.project?.yunjin&&t.model.flat)return k?'东边套':'西边套'
  if(t.model?.villa&&t.types.length===1)return '院墅视点'
  if(t.external&&t.id.startsWith('31-02·3'))return t.types[k]==='C2'?(t.id.endsWith('西')?'西边套':'东边套'):'中间套 '+(t.id.endsWith('西')?k:6)
  if(t.external&&t.project.name==='前滩尚品'&&t.id.startsWith('9-'))return t.types[k]==='D'?'中间套 '+(t.id==='9-1'?1:k+2):t.id==='9-1'?'西边套':'东边套'
@@ -57,8 +62,17 @@ export function unit(q){
  let t=lookup(q.key),k=q.k,n=t.doors.length,type=t.types[k],flip=k>=n/2
  if(t.external){
   let a=t.project
+  if(a.yunjin){
+   if(t.model.pair)type=(q.f<3?t.model.pair[0]+'号下叠':t.model.pair[1]+'号上叠')
+   if(t.model.flat){
+    const id=parseInt(t.id)
+    if(q.f===1&&(id!==1||k))type='底复'
+    if(q.f===t.f&&(id===1||(!k&&id!==5)))type='顶复'
+    flip=k===1&&type==='300'
+   }
+  }
   if(type==='T1中'&&q.f%2)type='T1中奇'
-  let area=a.planAreas?.[type]||0,src=a.pics?.[type]
+  let area=t.model.pair?290:a.planAreas?.[type]||0,src=a.pics?.[type]
   if(a.zt&&type==='A+')flip=!flip
   let living=.51,bed=.23
   if(a.stacks){
@@ -179,6 +193,8 @@ function districtEye(t,q){
 }
 export function districtData(rows,city,h){
  sanlin(rows,rect)
+ addYunjin(rows,rect)
+ refineSites(rows,rect)
  let buildings=new Map(city.buildings.map(b=>[b[0],b]))
  projects.length=0;projects.push(...rows)
  for(let i=0;i<rows.length;i++){
@@ -214,8 +230,9 @@ export function world(city,h){
  }
  refine(context,rect)
  southContext(context,rect)
+ cityLayers(context,rect)
  context=context.filter(o=>Number.isFinite(o.top)&&o.top>0)
- context.push({name:'前滩中心',top:280,p:rect(527,1515,56,55,-12),source:4})
+ context.push({name:'前滩中心',top:280,form:"office",ref:5,p:rect(527,1515,56,55,-12),source:4})
  for(let o of [...context,...annex,...towers,...future]){
   if(o.anchor)continue
   let [u,v]=o.p.reduce((a,p)=>[a[0]+p[0],a[1]+p[1]],[0,0])
@@ -223,7 +240,7 @@ export function world(city,h){
   if(o.ph)o.name=names[o.ph]+' '+o.id+(o.external?'':'#')
  }
  for(let o of context)o.displaced=future.some(b=>Math.hypot(o.c[0]-b.c[0],o.c[1]-b.c[1])<o.r+b.r&&b.p.some(p=>hits(p,[1,0],o.p).length%2)||hits(o.c,[1,0],b.p).length%2)
- return {...city,water:city.water.concat(channels),parks:city.parks.concat(parks.map(p=>p[1])),context,near:[...towers.filter(t=>!t.anchor),...annex,...context],cache:new Map()}
+ return {...city,water:city.water.concat(channels),parks:city.parks.concat(greens,parks.map(p=>p[1])),context,near:[...towers.filter(t=>!t.anchor),...annex,...context],cache:new Map()}
 }
 // For each azimuth compare the ray to the far edge of each water segment to all roof tops closer to the observer.
 export function scan(map,q,plan,scale=1){
@@ -259,4 +276,24 @@ export function stats(data,yaw,width=90){
   if(r.visible)seen++;else if(r.end){blocked++;let n=r.blocker?.name||'周边建筑';map[n]=(map[n]||0)+1}
  }
  return {seen,blocked,first,main:Object.keys(map).sort((a,b)=>map[b]-map[a])[0]}
+}
+
+// A temporary facade sample reuses the real surrounding mesh, never adds it
+// to the list of homes or duplicates it in ray tests.
+export function sampleBuilding(o,river,zone,source){
+ const key='context-'+o.seq
+ if(observations.has(key))return observations.get(key)
+ const {p,c,r,top}=o,[x,z]=c
+ const xs=p.map(v=>v[0]),zs=p.map(v=>v[1])
+ const w=Math.max(...xs)-Math.min(...xs),d=Math.max(...zs)-Math.min(...zs)
+ const f=Math.max(1,Math.round(top/3.8)),pitch=top/f
+ const {yaw:waterYaw,dist:distance}=towardWater(c,river)
+ const ph='sample'+o.seq
+ const project={name:o.name||'沿江建筑 '+(o.id||o.seq),sampled:true,zone,ph,keys:[key],x,z,distance,radius:Math.max(87,r*1.3),grade:source,photos:[],links:[],index:-1}
+ const model={layoutNote:source+' · 按约 3.8 米均分高度，参考层和立面点仅供试算。'}
+ const point=(frac,s=0)=>[Math.min(...xs)+frac*w,Math.max(...zs)+s]
+ const t={key,id:'立面',c,r,p,top,h:top,f,pitch,ph,min:1,base:0,point,model,project,waterYaw,river,w,d,level:n=>(n-1)*pitch,sampling:true,external:true,types:['','',''],cuts:[0,1/3,2/3,1],doors:[0,0,0],yaw:180,origin:o}
+ names[ph]=project.name
+ observations.set(key,t)
+ return t
 }
