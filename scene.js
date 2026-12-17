@@ -1,6 +1,7 @@
+import {parks,trails,reserves,lanes} from './sanlin.js'
 import {parcels,streets} from './west.js'
 import * as T from './three.js'
-import {globe,DEG,mix,clamp,vec,rect,eye,unit,lookup,towers,lots,blocks,annex,future} from './model.js'
+import {globe,DEG,mix,clamp,vec,rect,eye,unit,lookup,towers,lots,blocks,annex,future} from './model.js?v=20261216s'
 let seed=872
 function rnd(){seed=seed*16807%2147483647;return seed/2147483647}
 function paint(sx,sy,draw){
@@ -26,6 +27,35 @@ function garden(p,x,z,w,d,n){
  }
 }
 function woods(map){
+ // Keep tree trunks out of water, buildings, roadways and the park trails.
+ const mask=document.createElement('canvas')
+ mask.width=3100;mask.height=1920
+ const c=mask.getContext('2d',{willReadFrequently:true})
+ c.translate(1610,-2000)
+ for(const p of map.water)path(c,p,'black','black',5)
+ for(const [w,p] of map.roads)path(c,p,null,'black',w+4,false)
+ for(const p of trails)path(c,p,null,'black',7,false)
+ for(const p of lanes)path(c,p,null,'black',11,false)
+ for(const o of map.near)if(o.c[1]>1900&&Math.abs(o.c[0])<1700)path(c,o.p,'black','black',5)
+ const data=c.getImageData(0,0,3100,1920).data
+ const clear=(x,z)=>!data[(Math.floor(x+1610)+Math.floor(z-2000)*3100)*4+3]
+ for(const [,p] of parks){
+  const xs=p.map(v=>v[0]),zs=p.map(v=>v[1]),x=Math.min(...xs),z=Math.min(...zs)
+  path(c,p)
+  for(let i=0;i<340;i++){
+   let a=x+rnd()*(Math.max(...xs)-x),b=z+rnd()*(Math.max(...zs)-z)
+   if(!c.isPointInPath(a+1610,b-2000))continue
+   for(let j=0;j<5;j++){
+    let u=a+rnd()*26-13,v=b+rnd()*26-13
+    if(clear(u,v)&&c.isPointInPath(u+1610,v-2000))tree(u,v,4+rnd()*5.8)
+   }
+  }
+ }
+ for(const t of towers)if(t.project?.south)for(let s of [-1,1]){
+  let [x,z]=t.point(s<0?.08:.92,4)
+  if(clear(x,z))tree(x,z,3+rnd()*2)
+ }
+
  for(let ph of [1,2])garden(lots[ph],-132,ph===1?-206:0,303,220,560)
  for(let p of map.parks){
   let xs=p.map(a=>a[0]),zs=p.map(a=>a[1]),x=Math.min(...xs),z=Math.min(...zs),w=Math.max(...xs)-x,d=Math.max(...zs)-z
@@ -45,6 +75,24 @@ function ground(map,s,sz,plan=false,scale=1,cx=0,cz=0){
   let k=sz/s;c.translate(sz/2,sz/2);c.scale(k,k)
   c.fillStyle='#d9dfd4';c.fillRect(-s/2,-s/2,s,s);c.lineJoin='round';c.lineCap='round';c.translate(-cx,-cz)
   for(let p of map.parks)path(c,p,'#9fbd90')
+  if(cz+s/2>2020){
+   for(const [,p] of parks)path(c,p,'#a4c994','#c5dcb0',4)
+   for(const p of trails){
+    path(c,p,null,'#e2dcba',6,false);path(c,p,null,'#fbf1d1',3,false)
+   }
+   for(const [name,p] of reserves)path(c,p,name.startsWith('0')?'#eadfc8':'#dbdacb','#fff5df',3)
+   for(const [x,z,rx,rz] of [[-662,2436,76,43],[-477,2324,47,34],[255,2915,70,118],[187,3411,40,55],[344,2395,105,105]]){
+    c.beginPath();c.ellipse(x,z,rx,rz,-.2,0,2*Math.PI);c.strokeStyle='#f4ebcb';c.lineWidth=4;c.stroke()
+   }
+   for(const [x,z] of [[-667,2437],[-493,2321]]){
+    path(c,rect(x,z,65,38,-12),'#70ac84','#faf1d8',1.2)
+    path(c,rect(x,z,1,38,-12),'#faf1d8')
+    c.beginPath();c.arc(x,z,7,0,Math.PI*2);c.lineWidth=1;c.stroke()
+   }
+   for(const p of lanes)path(c,p,null,'#f8f3df',8,false)
+   for(const p of lanes)path(c,p,null,'#b7c2bb',5,false)
+   for(const t of towers)if(t.project?.south)path(c,t.p,'#c1d7ae','#c1d7ae',t.model.villa?6:10)
+  }
   for(let [,p] of blocks)path(c,p,'#bdd0a5','#ebe7d0',4)
   for(let [id,p] of parcels)path(c,p,id==='C'?'#acc49f':'#e5e0d5','#f7f1df',5)
   for(let p of streets){path(c,p,null,'#fcf7e8',13,false);path(c,p,null,'#b8bcb9',7,false)}
@@ -78,7 +126,7 @@ function ground(map,s,sz,plan=false,scale=1,cx=0,cz=0){
    }
   }
   c.fillStyle='rgba(40,65,83,.24)';c.fill();c.restore()
-  for(let [x,z,h,r]of trees)if(Math.abs(x)<s/2&&Math.abs(z)<s/2)flat(c,x+h*.32,z-h*.32,r*1.18,'rgba(42,70,59,.31)')
+  for(let [x,z,h,r]of trees)if(Math.abs(x-cx)<s/2&&Math.abs(z-cz)<s/2)flat(c,x+h*.32,z-h*.32,r*1.18,'rgba(42,70,59,.31)')
   if(s<3000&&!cx){
    for(let o of towers)if(!o.anchor)path(c,o.p,'rgba(37,54,56,.3)','rgba(37,54,56,.09)',3.6)
    for(let i=0;i<65000;i++){c.fillStyle=rnd()<.5?'#ffffff14':'#232e1b0d';c.fillRect(rnd()*s-s/2,rnd()*s-s/2,.3+rnd(),1.2)}
@@ -138,7 +186,12 @@ function architecture(scene,map){
  let body=new Batch(),trim=new Batch(),city=new Batch(),tops=new Batch(),planned=new Batch(),pTop=new Batch()
  for(let o of map.context.filter(o=>!o.displaced)){
   let {p,top:h}=o,c=h>97?'#abc3d0':['#f0eee4','#f7f7ee','#d0dce3','#e2e9ec','#efe7de'][Math.floor(rnd()*5)]
-  if(h<6)tops.prism(p,0,h,'#d7d8ce')
+  if(o.sanlin){
+   city.edge(p,0,h,'#7396a2',1,h/32)
+   for(let y=3.8;y<h-.4;y+=4.2)tops.edge(p,y-.24,y,'#dfbc90')
+   tops.prism(p,h-.6,h,'#ccb792')
+   tops.prism(p.map(v=>mix(v,o.c,.16)),h,h+.02,'#98b399')
+  }else if(h<6)tops.prism(p,0,h,'#d7d8ce')
   else{
    p.forEach((a,i)=>{let b=p[(i+1)%p.length],w=Math.hypot(...a.map((v,j)=>v-b[j]));city.wall(a,b,0,h,c,Math.max(1,Math.round(w/(h>90?2:3)))/8,Math.round(h/(h>100?4:3.3))/8,.61)})
    tops.cap(p,h,h>130?'#cad6d8':'#e2e4df')
@@ -150,6 +203,20 @@ function architecture(scene,map){
   let {p,base,top,u,v,c,point,d,w,level,f,min}=t,bottom=level(min)
   let expand=(p,l)=>p.map(x=>mix(x,c,-l))
   trim.prism(expand(p,.04),0,base+.24,'#cec7b5')
+  if(t.model?.villa){
+   const eave=top-Math.min(2.6,d*.23)
+   for(let i=0;i<4;i++){
+    let a=p[i],b=p[(i+1)%4]
+    body.wall(a,b,0,eave,'#f6e2c7',Math.max(2,Math.round(Math.hypot(a[0]-b[0],a[1]-b[1])/2.5))/8,f/8,.75)
+    const ridge=[[.23,.5],[.77,.5],[.77,.5],[.23,.5]].map(([r,s])=>point(r,-s*d))
+    let j=trim.v.length/3
+    for(const [v,y] of [[a,eave],[b,eave],[ridge[(i+1)%4],top],[ridge[i],top]])trim.add(v[0],y,v[1],0,0,new T.Color(['#736858','#5b5e5e','#626267','#545658'][i]))
+    trim.i.push(j,j+1,j+2,j,j+2,j+3)
+   }
+   trim.edge(expand(p,.02),eave-.26,eave,'#fff1d4')
+   for(let k=1;k<f;k++)trim.edge(p,level(k)-.14,level(k)+.11,'#e3c59f')
+   continue
+  }
   if(min===2)trim.prism(expand(p,-.15),base,bottom,'#4d6168')
   for(let i=0;i<p.length;i++){
    let a=p[i],b=p[(i+1)%p.length],len=Math.hypot(b[0]-a[0],b[1]-a[1]),num=Math.max(1,Math.round(len/3.35))
@@ -230,6 +297,8 @@ export class Scene{
   this.westPlane=new T.Mesh(new T.PlaneGeometry(2048,2048),new T.MeshBasicMaterial({map:this.westBase}))
   this.westPlane.rotation.x=-Math.PI/2;this.westPlane.position.set(-1240,0,-2350)
   scene.add(this.westPlane)
+  this.southPlane=new T.Mesh(new T.PlaneGeometry(3200,3200),new T.MeshBasicMaterial({map:texture(ground(map,3200,2048,false,1,-60,3020))}))
+  this.southPlane.rotation.x=-Math.PI/2;this.southPlane.position.set(-60,0,3020);scene.add(this.southPlane)
   water(scene,map);this.plans=architecture(scene,map);vegetation(scene)
   let existing=new Batch()
   for(let o of map.context.filter(o=>o.displaced))existing.prism(o.p,0,o.top,'#c6c9c5')
@@ -298,6 +367,7 @@ function soft(s,view,q,plan,scale){
  s.far??=pixels(ground(s.map,12600,2048));s.plain??=pixels(s.ground)
  if(plan&&s.scale!==scale){s.futureGround=pixels(ground(s.map,1850,2048,true,scale));s.westFuture=pixels(ground(s.map,2048,2048,true,scale,-1240,-2350));s.scale=scale}
  s.westBase??=pixels(ground(s.map,2048,2048,false,1,-1240,-2350))
+ if(ez>1000||view.overview)s.south??=pixels(ground(s.map,3200,2048,false,1,-60,3020))
  const westGround=plan?s.westFuture:s.westBase
  const local=plan?s.futureGround:s.plain,far=s.far
  let hash=7111
@@ -310,7 +380,7 @@ function soft(s,view,q,plan,scale){
   let t=-ey/down,fw=t*(cp-ry*sp),dx=cy*t/f,dz=sy*t/f,wx=ex+fw*sy-mx*dx,wz=ez-fw*cy-mx*dz,haze=1-Math.exp(-density*1.18*t*t)
   if(t>=(view.overview?6900:4200)){buf.fill(fog,off,off+W);continue}
   for(let i=0;i<W;i++,wx+=dx,wz+=dz){
-   let c=wx>-2264&&wx<-216&&wz>-3374&&wz<-1326?westGround[((3374+wz)|0)*2048+((2264+wx)|0)]:(Math.abs(wx)<924&&Math.abs(wz)<924)?local[((1024+wz*1.107027)|0)*2048+((1024+wx*1.107027)|0)]:Math.abs(wx)>6298||Math.abs(wz)>6298?fog:far[((1024+wz*.16253968)|0)*2048+((1024+wx*.16253968)|0)]
+   let c=s.south&&wx>-1659&&wx<1539&&wz>1421&&wz<4619?s.south[(((wz-1420)*.64)|0)*2048+(((wx+1660)*.64)|0)]:wx>-2264&&wx<-216&&wz>-3374&&wz<-1326?westGround[((3374+wz)|0)*2048+((2264+wx)|0)]:(Math.abs(wx)<924&&Math.abs(wz)<924)?local[((1024+wz*1.107027)|0)*2048+((1024+wx*1.107027)|0)]:Math.abs(wx)>6298||Math.abs(wz)>6298?fog:far[((1024+wz*.16253968)|0)*2048+((1024+wx*.16253968)|0)]
    if((c&255)===97&&(c>>8&255)===153){
     hash=(hash*16807)%2147483647
     let v=(hash/2147483647-.5)*16+Math.sin(wx*.13+wz*.44)*3+Math.cos(wz*.054-wx*.037)*3-down*24
@@ -399,7 +469,7 @@ function soft(s,view,q,plan,scale){
    let a=p[i],b=p[(i+1)%p.length],x=b[0]-a[0],z=b[1]-a[1],len=Math.hypot(x,z)
    if(len<.01||(ex-a[0])*(-z)+(ez-a[1])*x<=0)continue
    let sun=.79+.25*Math.max(0,(x*.71+z*.7)/len)+.045*(z/len),shine=c=>blend(tone(c,sun),fog,haze)
-   let fill=chosen?rgb(208,163,103):o.future?rgb(231,193,148):o.ph?rgb(122,158,180):h>125?rgb(126,165,184):rgb(212,220,218)
+   let fill=chosen?rgb(208,163,103):o.future?rgb(231,193,148):o.sanlin?rgb(102,151,158):o.ph?rgb(122,158,180):h>125?rgb(126,165,184):rgb(212,220,218)
    let col=shine(fill)
    let wall=(h*f/depth>15||det||depth<=0)?{base,h,len,detailed:det,bay:len/Math.max(1,Math.round(len/(o.ph?3:3.8))),pitch:o.pitch||h/Math.max(1,Math.round(h/3.9)),shade:shine(tone(fill,det?.6:.8))}:null
    if(det){
@@ -408,7 +478,7 @@ function soft(s,view,q,plan,scale){
    face([cam(a,0),cam(b,0,len),cam(b,h,len),cam(a,h)],col,wall)
   }
   if(h<ey){
-   let roof=chosen?rgb(244,193,108):o.future?rgb(247,211,164):rgb(237,235,224)
+   let roof=chosen?rgb(244,193,108):o.future?rgb(247,211,164):o.model?.villa?rgb(101,94,86):o.sanlin?rgb(185,173,145):rgb(237,235,224)
    face(p.map(a=>cam(a,o.ph?h-.30:h)),blend(roof,fog,haze))
    if(o.ph){
     face(p.map(a=>cam(mix(a,o.c,.10),h-.21)),blend(chosen?rgb(204,151,75):rgb(166,181,186),fog,haze))

@@ -196,3 +196,11 @@ header .brand{letter-spacing:0}
 @media(max-height:585px){.overview #directory{height:47dvh;max-height:none;overflow:auto}.overview #results{flex:none;overflow:visible}.overview #rail{bottom:20px}.overview #base{bottom:calc(47dvh + 6px)}}
 @media(max-width:1280px){#home b{word-break:keep-all;max-width:115px;line-height:1.2;letter-spacing:0}}@media(max-width:760px){#home b{max-width:97px}}
 .unavailable{display:block;margin:8px 0;padding:14px;background:#ebf3f1;color:#27524e;border-radius:9px;font-size:14px;white-space:normal}
+#southNav:not([hidden]){display:flex;flex:none;gap:3px;margin:0 0 9px;background:#e8f0ec;border-radius:10px;padding:3px}
+#southNav button{color:#305950;background:none;flex:1;padding:6px 0;min-height:31px;font-size:14px;border-radius:8px}
+#southNav button[aria-pressed=true]{background:white;color:#055e50;box-shadow:0 1px 4px #14382325;font-weight:650}
+#results button[data-sources]{color:#126351;font-size:14px;padding:16px 0}
+.pin.place b{color:white;background:#104d49ef}
+.pin.green b{background:#f3f9e6f2;color:#335f27}
+.pin.shops b{background:#fff2dcf2;color:#7e491c}
+@media(max-width:760px){#southNav:not([hidden]){margin-bottom:3px}#southNav button{min-height:28px;font-size:13px}}

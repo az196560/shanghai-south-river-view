@@ -1,3 +1,4 @@
+import {sanlin,southContext,channels,parks,southScenario} from './sanlin.js'
 import {refine} from './houtan.js'
 import {mapped,scheme,geo} from './west.js'
 export const DEG=Math.PI/180,clamp=(n,a,b)=>Math.max(a,Math.min(b,n)),bearing=a=>(a%360+360)%360,mix=(a,b,t)=>a.map((x,i)=>x+(b[i]-x)*t)
@@ -43,6 +44,7 @@ for (const t of towers) {
 }
 export const lookup=key=>towers.find(t=>t.key===key),names=['','一期','二期'],phases=['','瑞耀名庭','润耀华庭 · 湾屿']
 export function position(t,k){
+ if(t.model?.villa&&t.types.length===1)return '院墅视点'
  if(t.external&&t.id.startsWith('31-02·3'))return t.types[k]==='C2'?(t.id.endsWith('西')?'西边套':'东边套'):'中间套 '+(t.id.endsWith('西')?k:6)
  if(t.external&&t.project.name==='前滩尚品'&&t.id.startsWith('9-'))return t.types[k]==='D'?'中间套 '+(t.id==='9-1'?1:k+2):t.id==='9-1'?'西边套':'东边套'
  if(t.external)return t.anchor?'项目观察点':t.sampling?(t.types.length===6?['西端','西 2','西 3','东 3','东 2','东端'][k]:t.types.length===2?['西侧','东侧'][k]:['左侧','中央','右侧'][k]):t.types.length===1?'整层':t.types.length===2?['西侧','东侧'][k]:k===0?'西边套':k===t.types.length-1?'东边套':t.types.length===4?(k===1?'西中套':'东中套'):'中间套 '+k
@@ -141,7 +143,7 @@ export const west=scheme.map(([group,name,x,y,w,d,top,angle])=>{
  let c=geo(x,y)
  return {group,name,id:name,c,p:rect(...c,w,d,angle),top,future:true}
 })
-future.push(...west)
+future.push(...west,...southScenario(rect))
 export const globe={c:[-1082,750],top:60,r:30,future:true,name:'西岸星穹示意'}
 export const annex=[{name:'一期配套',p:rect(-55,-115,23,14,32),top:8},{name:'二期配套',p:rect(-31,67,25,10),top:9},{name:'二期配套',p:rect(77,38,29,9),top:9}]
 export const marks=[['西岸梦中心',-1003,30,407],['西岸美术馆',-1182,32,-286],['西岸双塔',-1560,255,213],['上海 SK 大厦',-183,281,-612],['前滩中心',527,285,1515],['东方体育中心',285,59,832],['油罐艺术中心',-1154,24,36],['前滩太古里',525,40,1234],['黄 浦 江',-699,3,10],['后滩',-330,50,-840],['徐汇滨江',-1520,120,-325],['川杨河',-21,4,386],['西岸星穹 · 示意',-1082,65,750]]
@@ -176,6 +178,7 @@ function districtEye(t,q){
  return {p,y:t.level(q.f)+q.eye,yaw,frac,dir,lateral:false}
 }
 export function districtData(rows,city,h){
+ sanlin(rows,rect)
  let buildings=new Map(city.buildings.map(b=>[b[0],b]))
  projects.length=0;projects.push(...rows)
  for(let i=0;i<rows.length;i++){
@@ -210,6 +213,8 @@ export function world(city,h){
   Object.assign(o,{group,name,top:estimate})
  }
  refine(context,rect)
+ southContext(context,rect)
+ context=context.filter(o=>Number.isFinite(o.top)&&o.top>0)
  context.push({name:'前滩中心',top:280,p:rect(527,1515,56,55,-12),source:4})
  for(let o of [...context,...annex,...towers,...future]){
   if(o.anchor)continue
@@ -218,7 +223,7 @@ export function world(city,h){
   if(o.ph)o.name=names[o.ph]+' '+o.id+(o.external?'':'#')
  }
  for(let o of context)o.displaced=future.some(b=>Math.hypot(o.c[0]-b.c[0],o.c[1]-b.c[1])<o.r+b.r&&b.p.some(p=>hits(p,[1,0],o.p).length%2)||hits(o.c,[1,0],b.p).length%2)
- return {...city,context,near:[...towers.filter(t=>!t.anchor),...annex,...context],cache:new Map()}
+ return {...city,water:city.water.concat(channels),parks:city.parks.concat(parks.map(p=>p[1])),context,near:[...towers.filter(t=>!t.anchor),...annex,...context],cache:new Map()}
 }
 // For each azimuth compare the ray to the far edge of each water segment to all roof tops closer to the observer.
 export function scan(map,q,plan,scale=1){

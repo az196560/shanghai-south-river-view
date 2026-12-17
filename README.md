@@ -1,8 +1,18 @@
 # 上海滨江南段-视野模拟
 
-交互式三维地图，探索黄浦江两岸的住宅窗景。首页按由北向南的顺序展示前滩、前滩南、后滩、世博和徐汇滨江南北两段的 38 个项目及分区。可选择楼栋、自然层与户位，比较现有建筑和规划情景下的视野。
+交互式三维地图，探索黄浦江两岸的住宅窗景。首页按由北向南的顺序展示前滩、前滩南、后滩、世博和徐汇滨江南北两段的 40 个项目及分区。可选择楼栋、自然层与户位，比较现有建筑和规划情景下的视野。
 
 [打开网站](https://az196560.github.io/shanghai-south-river-view/) · [沿江新盘](https://az196560.github.io/shanghai-south-river-view/#atlas) · [西岸分区图](https://az196560.github.io/shanghai-south-river-view/#west)
+
+## 前滩南
+
+[全区](https://az196560.github.io/shanghai-south-river-view/#south) · [西区](https://az196560.github.io/shanghai-south-river-view/#south=west) · [东区](https://az196560.github.io/shanghai-south-river-view/#south=east) · [公园](https://az196560.github.io/shanghai-south-river-view/#south=parks) · [商业](https://az196560.github.io/shanghai-south-river-view/#south=shops)
+
+前滩南共 8 个项目及分区。311 个可选楼段包含同一建筑的各翼、退台及院墅屋顶分段，不能当作楼栋数或户数。可从项目资料打开公示总图。图示高度按方案判读，个别模糊读数参照同排标准段。窗位、院墅分界、坐标与朝向均为估算。设计方案不等同竣工现状。
+
+商办、配套和住宅参与遮挡计算。05-08、07-11、06-07、08-02 仅在叠加规划时模拟假设体量。公园、林木、步道和内河为示意，江面角宽只统计黄浦江，未计算树木遮挡。
+
+数据载入时，`model.js` 调用 `sanlin.js` 在 `projects.json` 的基础上替换旧楼位并追加项目，保留原始项目索引供价表使用。引用的方案链接和图纸见 `sanlin.js` 与项目资料。
 
 ## 使用说明
 

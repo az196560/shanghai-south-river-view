@@ -1,11 +1,13 @@
+import {southPins,sources as southSources,lanes,trails,reserves} from './sanlin.js'
 import {gestures,panDelta} from './gestures.js'
 import {parcels,streets} from './west.js'
-import {west,DEG,vec,projects,districtData,position,towardWater,clamp,bearing,lots,blocks,lookup,slot,unit,eye,names,phases,marks,towers,refs,world,scan,stats,hits} from './model.js'
-import {Scene} from './scene.js'
+import {future,west,DEG,vec,projects,districtData,position,towardWater,clamp,bearing,lots,blocks,lookup,slot,unit,eye,names,phases,marks,towers,refs,world,scan,stats,hits} from './model.js?v=20261216s'
+import {Scene} from './scene.js?v=20261216s'
 const $=s=>document.getElementById(s),$$=s=>Array.from(document.querySelectorAll(s)),icon=id=>'<svg><use href="#'+id+'"/></svg>',mobile=()=>innerWidth<=760
 const link=(url,s)=>'<a target="_blank" rel="noopener noreferrer" href="'+url+'">'+s+'</a>'
 const get=file=>fetch('./'+file+'.json?v=20261215').then(r=>r.json())
 let sales={},registry={doors:[],retired:[]}
+let southPart='all'
 let overview=true,chosenZone='全部',nextMode='air'
 let q={key:'',k:0,f:18,eye:1.6,shift:0,win:0,layout:'',flip:false}
 let showHeights=false,filter='',region='全部',band='全部',currentSite,selectedYear='全部'
@@ -55,7 +57,7 @@ function refresh(floorOnly=false){
   set('towerLabel',ext?(t.anchor?'定位':'楼栋 / 图斑'):'工程楼号')
   set('doorLabel',ext?(t.sampling?'模拟位置':'户位参考'):'门牌与户位')
   set('floorTitle',ext&&!t.model.approved?'参考层':'自然层')
-  $('tower').innerHTML=list.map(b=>opt(b.key,ext?b.id:b.id+'#')).join('');val('tower',t.key)
+  $('tower').innerHTML=list.map(b=>opt(b.key,ext?(b.model?.plot==='07-02'?'07-02·':'')+b.id:b.id+'#')).join('');val('tower',t.key)
   $('door').innerHTML=t.doors.map((d,i)=>opt(i,slot(t,i))).join('');val('door',q.k)
   $('door').disabled=t.anchor;$('tower').disabled=t.anchor
   document.querySelector('.fields').hidden=!!t.anchor
@@ -105,12 +107,15 @@ function visit(id){
  ;[ax,az,ay,yaw,pitch,distance]=scenes[id];draw()
 }
 function reset(){
+ if(overview&&chosenZone==='前滩南'){southView(southPart);return}
  if(overview){[ax,az,ay,yaw,pitch,distance]=[-600,180,30,340,-42,mobile()?2400:2070];draw();return}
  zoom=1;ax=-30;az=0;ay=37
  if(mode==='air'){
   let t=lookup(q.key)
   yaw=293;pitch=-30;distance=mobile()?655:545
-  if(t.external){let a=t.project;ax=a.x;az=a.z;ay=Math.min(60,t.h*.36);yaw=t.waterYaw;pitch=-34;distance=(mobile()?1.4:1)*Math.max(450,(a.radius||130)*2.55)}
+  if(t.external){let a=t.project;ax=a.x;az=a.z;ay=Math.min(60,t.h*.36);yaw=t.waterYaw;pitch=-34;distance=(mobile()?1.4:1)*Math.max(450,(a.radius||130)*2.55)
+   if(a.south){yaw=343;pitch=-48;distance=Math.max(410,(a.radius||150)*(mobile()?4.5:2.25))}
+  }
  }
  else {yaw=eye(q).yaw;pitch=-6}
  draw()
@@ -135,6 +140,20 @@ function points(view,i){
   let center=t.anchor?(q.manual||t.c):t.c
   let pos=scene.project(center[0],t.anchor?eye(q).y+3:t.top+2,center[1])
   if(ok(pos)){pin(pos[0],pos[1],(t.external?(t.anchor?'观察点':t.id):t.doors[q.k]?t.doors[q.k]+' 号':t.id+'#')+' · '+(showHeights&&!t.anchor?fmt(t.h)+' m':q.f+'F'),'sel');used.push([...pos.slice(0,2),124,49])}
+ }
+ if(view.aerial&&$('labels').checked&&Math.abs(ax)<2300&&az>1750&&!showHeights){
+  const local=overview&&chosenZone==='前滩南',fav=local&&['parks','shops'].includes(southPart)
+  const sites=projects.filter(a=>a.south&&(!local||southPart!=='east'&&southPart!=='west'||a.south===(southPart==='west'?'西区':'东区'))&&(overview||a!==t.project)).map(a=>[a.name,a.x,a.z,Math.max(...a.models.map(m=>m.h)), 'place'])
+  const labels=southPins.map(([n,u,v,h])=>[n,u,v,h||3,/谷|港/.test(n)?'green':/商业|商住|商办/.test(n)?'shops':''])
+  if(fav)labels.sort((a,b)=>Number(b[4]===(southPart==='parks'?'green':'shops'))-Number(a[4]===(southPart==='parks'?'green':'shops')))
+  const priority=fav?[...labels,...sites]:[...sites,...labels]
+  for(const [n,u,v,h,kind] of priority){
+   const pos=scene.project(u,h+3,v)
+   if(!ok(pos)||inside(pos,used)||pos[1]<y+110||pos[1]>y+scene.viewport.h-(mobile()&&!document.body.classList.contains('clean')?(overview?$('directory'):$('panel')).offsetHeight:0)-22||pos[0]>x+w-178&&pos[1]<y+185||Math.hypot(ax-u,az-v)>distance*.95)continue
+   pin(pos[0],pos[1],n,kind)
+   used.push([...pos.slice(0,2),mobile()?109:128,46])
+   if(used.length>=(mobile()?6:13))break
+  }
  }
  if(view.aerial&&$('labels').checked&&distance<1550)for(const b of map.context)if(b.tag){
   let p=scene.project(b.c[0],b.top+1,b.c[1])
@@ -248,11 +267,15 @@ function events(){
  $('browse').onclick=$('showAtlas').onclick=()=>{nextMode='air';atlas()}
  $('home').onclick=$('backToMap').onclick=()=>{if(location.hash)history.replaceState(null,'',location.pathname+location.search);home()}
  $('lookup').oninput=directory
- $('districts').onclick=e=>{const b=e.target.closest('[data-zone]');if(b){chosenZone=b.dataset.zone;directory();if(chosenZone==='全部')reset();else{
+ $('districts').onclick=e=>{const b=e.target.closest('[data-zone]');if(b){chosenZone=b.dataset.zone;southPart='all';directory();if(chosenZone==='前滩南'){southView('all');return}if(chosenZone==='全部')reset();else{
  const subset=ordered().filter(r=>r.zone===chosenZone)
  ax=subset.reduce((v,r)=>v+r.x,0)/subset.length;az=subset.reduce((v,r)=>v+r.z,0)/subset.length;ay=45;pitch=-39;yaw=ax< -1000?36:327;distance=1700;draw()
  }}}
- $('results').onclick=e=>{let b=e.target.closest('[data-project]');if(b)jumpTo(projects[+b.dataset.project])}
+ $('southNav').onclick=e=>{const b=e.target.closest('[data-part]');if(b)southView(b.dataset.part)}
+ $('results').onclick=e=>{const place=e.target.closest('[data-place]');if(place){const v=southPlaces.find(v=>v[0]===place.dataset.place);[ax,az]=v.slice(1,3);distance=(mobile()?1.6:1)*v[3];ay=14;yaw=342;pitch=-51;draw();return}
+ if(e.target.closest('[data-sources]')){southInfo();return}
+ const item=e.target.closest('[data-project]');if(item)jumpTo(projects[+item.dataset.project])}
+
  $('dialog').addEventListener('close',()=>{nextMode='air'})
  $('heightMode').onclick=()=>{showHeights=!showHeights;mini();draw()}
  $('details').onclick=projectSheet;$('peer').onclick=peers
@@ -271,7 +294,7 @@ function events(){
  $('scale').oninput=e=>{scale=+e.target.value/100;bar(e.target);set('percent',e.target.value+'%');set('scenario','总部约 '+Math.round(195*scale)+' m，金融城 D 主塔约 '+Math.round(290*scale)+' m。上钢沿江约 '+Math.round(24*scale)+' m，后排约 '+Math.round(48*scale)+' m。东侧最高约 '+Math.round(96*scale)+' m，北侧约 '+Math.round(168*scale)+' m。')}
  $('scale').onchange=()=>{if(!plan){plan=true;$('plan').setAttribute('aria-pressed',true);set('notes','砂金色为规划推演 · 窗景估算')}draw()}
  $('scale').oninput({target:$('scale')})
- $('byFloor').onclick=byFloor;$('openMap').onclick=()=>overview?atlas():openMap;$('about').onclick=about;$('layoutBtn').onclick=layout
+ $('byFloor').onclick=byFloor;$('openMap').onclick=()=>overview?atlas():openMap();$('about').onclick=about;$('layoutBtn').onclick=layout
  $('dismiss').onclick=()=>$('dialog').close()
  $('dialog').onclick=e=>{if(e.target===$('dialog')&&e.target.getBoundingClientRect().left>e.clientX)$('dialog').close()}
  const el=$('scene')
@@ -309,6 +332,7 @@ async function start(){
   }
   setMode(['air','split','win'].includes(params.get('mode'))?params.get('mode'):'air')
   if(mode==='air'&&/^(?:[4-9]|1[0-3])$/.test(params.get('area')))visit(+params.get('area'))
+  else if(!t&&params.has('south'))southView(params.get('south'))
   else if(params.has('west'))westGuide()
   else if(params.has('new'))atlas(true)
   else if(params.has('prices'))priceSheet(currentSite)
@@ -424,7 +448,13 @@ function mapGround(cx,cz,width,height,overview=false){
  for(let p of map.water)if(near(p))html+=polygon(p,'#99c4ce')
  html+=polygon(map.river,'#80b4c0','#c3ddd6',overview?30:5)
  for(let [w,p] of map.roads)if(w>=(overview?10:5)&&near(p))html+=linePath(p,overview?Math.max(w,16):w,'#fff')
- if(!overview)for(let o of map.context)if(near(o.p))html+=polygon(o.p,'#d5dfdc','#c2d2ce',.5)
+ if(!overview&&cz+height/2>2000){
+  for(const p of trails)if(near(p))html+=linePath(p,3,'#fff8da')
+  for(const p of lanes)if(near(p))html+=linePath(p,6,'white')
+  for(const [,p] of reserves)if(near(p))html+=polygon(p,'#e8dec6')
+  if(plan)for(const o of future)if(o.sanlin&&near(o.p))html+=polygon(o.p,'#edbc78','#ac804b',1)
+ }
+ if(!overview)for(let o of map.context)if(near(o.p))html+=polygon(o.p,o.sanlin?'#c2945e':'#d5dfdc','#c2d2ce',.5)
  return html
 }
 function localMap(t,large=false){
@@ -446,7 +476,7 @@ function localMap(t,large=false){
  }
  if(a.polygon?.length)svg+=polygon(a.polygon,'#fffdf5b3','#a6baaa',r*.23)
  for(const b of projects)for(const o of b.annex||[])if(Math.hypot(o.p[0][0]-cx,o.p[0][1]-cz)<w)svg+=polygon(o.p,'#9ca8b6','#708491',r*.16)
- if(!large&&a.checked)for(let o of towers)if(o.ph!==t.ph&&Math.hypot(o.c[0]-cx,o.c[1]-cz)<w)svg+=polygon(o.p,'#c3d1cb')
+ if(!large&&(a.checked||a.south))for(let o of towers)if(o.ph!==t.ph&&Math.hypot(o.c[0]-cx,o.c[1]-cz)<w)svg+=polygon(o.p,'#c3d1cb')
  if(large){
   for(let o of towers)if(!o.anchor&&o.ph!==t.ph&&Math.hypot(o.c[0]-cx,o.c[1]-cz)<w)svg+=polygon(o.p,'#bbc9c3')
   for(let [id,p] of blocks)svg+=polygon(p,'#f2d29e9e','#f6edda',1.3)
@@ -458,7 +488,7 @@ function localMap(t,large=false){
  for(let b of cs){
   if(b.anchor)continue
   const active=b===t,caption=showHeights?Number(b.h.toFixed(1))+'':b.id.replace('模拟 ','').replace('图斑 ','').split(' · ')[0].split('·').at(-1)
-  svg+='<g class="block" data-key="'+b.key+'"><title>'+esc(b.id)+' · '+fmt(b.h)+' m</title>'+polygon(b.p,active?'#086960':'#9abdb4',active?'#073f3c':'#739d96',1.1)+(!large&&(active||cs.length<24||a.trial)?label(...b.c,caption,Math.min(18,r*3.3),active?'white':'#1d3f3b'):'')+'</g>'
+  svg+='<g class="block" data-key="'+b.key+'"><title>'+esc(b.id)+' · '+fmt(b.h)+' m</title>'+polygon(b.p,active?'#086960':b.model?.villa?'#c69665':'#9abdb4',active?'#073f3c':'#739d96',1.1)+(!large&&(active||cs.length<24||a.trial)?label(...b.c,caption,Math.min(18,r*3.3),active?'white':'#1d3f3b'):'')+'</g>'
  }
  let d=large?h*.47:h*.19,angle=mode==='air'?e.yaw:yaw
  const cone=[[x,z],...Array.from({length:31},(_,i)=>vec(angle-45+i*3).map((v,j)=>e.p[j]+v*d))]
@@ -479,7 +509,7 @@ function setManual(ev){
 }
 function districtPlan(){
  let t=lookup(q.key),e=eye(q),lon=121.47170+e.p[0]/95336,lat=31.16697-e.p[1]/110878
- dialog('区位与控规',localMap(t,true)+'<p><b>'+esc(t.project.name)+'</b>　'+dirName(mode==='air'?e.yaw:yaw)+'向 · 视点约 '+e.y.toFixed(1)+' 米</p><p>以观察点为中心的 90° 水平扇面，未扣除遮挡。浅金色为上钢街坊，绿色线为西岸控规参考边界，橙色为西岸推演建筑。F、G 现有图斑计入基底。</p>'+(t.osm?link('https://www.openstreetmap.org/way/'+t.osm,'所选楼栋轮廓'):'')+link(portal,'上海详细规划一张图')+link('https://www.openstreetmap.org/#map=17/'+lat.toFixed(6)+'/'+lon.toFixed(6),'现有路网')+link('https://www.google.com/maps/@'+lat.toFixed(6)+','+lon.toFixed(6)+',17z/data=!3m1!1e3','卫星影像')+'<p>观察点约 '+lon.toFixed(5)+'° E，'+lat.toFixed(5)+'° N，按 WGS84 换算。</p><button class="primary" id="toSheet">查看项目依据</button>')
+ dialog('区位与控规',localMap(t,true)+'<p><b>'+esc(t.project.name)+'</b>　'+dirName(mode==='air'?e.yaw:yaw)+'向 · 视点约 '+e.y.toFixed(1)+' 米</p><p>以观察点为中心的 90° 水平扇面，未扣除遮挡。'+(t.project.south?'浅棕为商办与公园配套。浅黄色为待核用地，叠加规划时会显示砂金色的假设遮挡。':'浅金色为上钢街坊，绿色线为西岸控规参考边界，橙色为西岸推演建筑。F、G 现有图斑计入基底。')+'</p>'+(t.osm?link('https://www.openstreetmap.org/way/'+t.osm,'所选楼栋轮廓'):'')+link(portal,'上海详细规划一张图')+link('https://www.openstreetmap.org/#map=17/'+lat.toFixed(6)+'/'+lon.toFixed(6),'现有路网')+link('https://www.google.com/maps/@'+lat.toFixed(6)+','+lon.toFixed(6)+',17z/data=!3m1!1e3','卫星影像')+'<p>观察点约 '+lon.toFixed(5)+'° E，'+lat.toFixed(5)+'° N，按 WGS84 换算。</p><button class="primary" id="toSheet">查看项目依据</button>')
  $('toSheet').onclick=projectSheet
 }
 function sources(a){return a.links.filter(l=>/^https?:/.test(l[1])).map(([name,url])=>link(esc(url),esc(name))).join(' ')}
@@ -502,7 +532,7 @@ function projectSheet(target){
   return '<button data-building="'+b.key+'" class="'+(q.key===b.key?'active':'')+'"><span>'+esc(keyName(b))+'</span><b>'+fmt(b.h)+' m</b><small>'+b.f+' 层 · '+meta+'</small></button>'
  }).join('')
  let proof=yq?'<p>图示高度 H 从建筑 ±0.00 起算。相对道路的模型基准加 '+(yq===1?'1.15':'3.35')+' 米，视点另按楼层和眼高计算。主楼、屋顶及遮挡计算采用同一高度上限。</p>'+link(a.links[0][1],'查看市规划资源局公示总图'):'<p>'+esc(a.method)+'</p>'+(a.planFiles||[]).map(([l,f])=>link(f,l)).join(' ')
- dialog(a.name, '<div class="strap">'+esc(a.zone)+'　'+a.year+' 年推售记录　'+esc(a.grade)+'</div><h3>'+esc(a.alias||a.name)+'</h3><p>'+esc(a.address)+'<br>'+esc(a.floors)+'　'+esc(a.area)+'</p><p>'+esc(a.details)+'</p>'+proof+lotDiagram(a)+(cells?'<h3>选择楼栋</h3><div class="buildingGrid">'+cells+'</div>':'<button id="toPoint" class="primary">进入项目观察点</button>')+galleries(a)+'<h3>公开资料</h3><div class="refs">'+sources(a)+'</div>')
+ dialog(a.name, '<div class="strap">'+esc(a.zone)+'　'+a.year+(a.schemeOnly?' 年公示方案　':' 年推售记录　')+esc(a.grade)+'</div><h3>'+esc(a.alias||a.name)+'</h3><p>'+esc(a.address)+'<br>'+esc(a.floors)+'　'+esc(a.area)+'</p><p>'+esc(a.details)+'</p>'+proof+lotDiagram(a)+(cells?'<h3>选择楼栋</h3><div class="buildingGrid">'+cells+'</div>':'<button id="toPoint" class="primary">进入项目观察点</button>')+galleries(a)+'<h3>公开资料</h3><div class="refs">'+sources(a)+'</div>')
  for(let btn of $$('#content [data-building]'))btn.onclick=()=>jumpTo(a,btn.dataset.building)
  if($('toPoint'))$('toPoint').onclick=()=>jumpTo(a)
  bindPhotos(a,()=>projectSheet(a))
@@ -534,12 +564,42 @@ function home(){
  set('inventory',new Set(projects.map(a=>a.zone)).size+' 个板块 · '+projects.length+' 个项目及分区 · '+projects.reduce((s,a)=>s+recordsFor(a).length,0)+' 条分户记录')
  directory()
 }
+const parts={all:['全区',-90,2820,2290],west:['西区',-655,2840,1100],east:['东区',901,2850,830],parks:['公园',-132,2770,1780],shops:['商业',-865,2870,810]}
+const sourceButton='<button data-sources>地块图与公示依据 ↗</button>'
+const southPlaces=[
+ ['动之谷',-616,2400,820,'parks','北部运动绿地 · 球场与环道'],['水之谷',271,2380,580,'parks','小黄浦沿岸 · 亲水花园'],['风之谷',312,2910,690,'parks','东西区之间 · 中央绿廊'],['森之谷',252,3424,740,'parks','南部林地与湿地'],['土之谷',-274,3404,665,'parks','西南绿地 · 景观推演'],
+ ['滨江商业办公',-1061,2855,586,'shops','21-09、10、11 · 鳗鲤嘴路'],['皓明路商办',-740,2870,540,'shops','21-13、14 · 酒店与办公相邻'],['润璟商业',-420,2946,358,'shops','28-02 · 地块西南角'],['元境商办与酒店',-590,3080,465,'shops','21-16、21-17、24-01'],['东区社区商业',980,2833,410,'shops','07-08 · 公示高 14.65 米'],['凌兆新村站周边',1171,2717,650,'shops','06-07、08-02 · 假设遮挡']
+]
+function southView(part){
+ southPart=Object.hasOwn(parts,part)?part:'all'
+ chosenZone='前滩南';$('lookup').value='';directory()
+ const [,x,z,d]=parts[southPart]
+ ax=x;az=z;ay=20;pitch=-54;yaw=0;distance=mobile()?d*1.42:d
+ draw()
+}
+function southInfo(){
+ let svg='<svg class="lotCheck" viewBox="-1600 1990 3050 1760">'+mapGround(-75,2870,3050,1760)
+ for(const t of towers)if(t.project?.south)svg+=polygon(t.p,t.model.villa?'#744d39':'#1e7168')
+ for(const [text,x,z] of southPins)svg+=label(x,z,text,33,'#264f45',650)
+ dialog('前滩南 · 地块与精度',svg+'</svg><p>深绿为住宅，深棕为院墅段，浅棕为商业和公园配套。公示方案中的建筑纳入基底，不代表已经竣工。同一幢的高低翼和转角可能分列多个楼段。</p><p>开启叠加规划后，05-08、07-11、06-07 和 08-02 的砂金色体块只是假设的遮挡，数量和高度待核。河道、绿地界线、树木与步道均为示意。江面角宽只计算黄浦江，树木不参与角宽计算。</p><h3>规划与设计公示</h3><div class="refs">'+Object.values(southSources).map(([n,u])=>link(u,n)).join(' ')+link('https://www.gzw.sh.gov.cn/shgzw_zxzx_gqdt/20230222/d001a4f3cf994bc194d9458d690e8b38.html','动之谷')+link('https://finance.sina.com.cn/roll/2026-05-24/doc-inhyzeaf5720292.shtml','东区分布参考')+'</div>')
+}
 function directory(){
+ const south=chosenZone==='前滩南'
+ $('order').querySelector('small').textContent=south&&['shops','parks'].includes(southPart)?'点击定位':'由北向南 · 估算岸距'
+ show('southNav',south)
+ if(south)$('southNav').innerHTML=Object.entries(parts).map(([v,[n]])=>'<button data-part="'+v+'" aria-pressed="'+(southPart===v)+'">'+n+'</button>').join('')
  const zones=['全部','前滩','后滩','世博','前滩南','徐汇滨江北段','徐汇滨江南段']
  $('districts').innerHTML=zones.map(z=>'<button data-zone="'+z+'" aria-pressed="'+(z===chosenZone)+'">'+z+'</button>').join('')
- const list=ordered().filter(a=>(chosenZone==='全部'||a.zone===chosenZone)&&cleanKey([a.name,a.alias,a.address,a.zone].join(' ')).includes(cleanKey($('lookup').value)))
- set('totalSites',list.length+' 个项目及分区')
- $('results').innerHTML=list.map(a=>'<button data-project="'+a.index+'"><i style="background:'+levels[a.grade]+'"></i><div><b>'+esc(a.name)+'</b><small>'+esc(a.zone)+' · '+a.grade+'</small></div><span title="距地图岸线约">'+Math.round(a.distance/10)*10+' m</span></button>').join('')||'<p>没有匹配项目，请换个关键词或板块。</p>'
+ if(south&&['shops','parks'].includes(southPart)){
+  const entries=southPlaces.filter(a=>a[4]===southPart&&a.join(' ').includes($('lookup').value.trim()))
+  set('totalSites',entries.length+' 处 · 范围估算')
+  $('results').innerHTML=entries.map(([name,x,z,d,g,desc])=>'<button data-place="'+name+'"><i style="background:'+(g==='parks'?'#609041':'#bd803a')+'"></i><div><b>'+name+'</b><small>'+desc+'</small></div><span>定位 ↗</span></button>').join('')+sourceButton
+  $('results').scrollTop=0;return
+ }
+ const list=ordered().filter(a=>(!south||!['east','west'].includes(southPart)||a.south===parts[southPart][0])&&(chosenZone==='全部'||a.zone===chosenZone)&&cleanKey([a.name,a.alias,a.address,a.zone,a.south||'',a.south?a.models.map(m=>m.id).join(' '):''].join(' ')).includes(cleanKey($('lookup').value)))
+ set('totalSites',list.length+' 个项目及分区'+(south?' · '+list.reduce((n,a)=>n+a.keys.length,0)+' 楼段':''))
+ $('results').innerHTML=list.map(a=>'<button data-project="'+a.index+'"><i style="background:'+levels[a.grade]+'"></i><div><b>'+esc(a.name)+'</b><small>'+esc(a.south?'前滩南'+a.south+' · '+a.keys.length+' 楼段':a.zone)+' · '+a.grade+'</small></div><span title="距地图岸线约">'+Math.round(a.distance/10)*10+' m</span></button>').join('')||'<p>没有匹配项目，请换个关键词或板块。</p>'
+ if(south)$('results').insertAdjacentHTML('beforeend',sourceButton)
  $('results').scrollTop=0
 }
 function jumpTo(a,key){
@@ -639,7 +699,7 @@ function lotDiagram(a){
  for(let b of towers)if(!b.anchor&&b.ph!==a.ph&&Math.hypot(b.c[0]-x,b.c[1]-z)<w)svg+=polygon(b.p,'#c3d1cb')
  for(let key of a.keys){
   let b=lookup(key),on=key===q.key
-  svg+='<g class="block" data-building="'+key+'"><title>'+esc(b.id)+' · '+b.f+' 层</title>'+polygon(b.p,on?'#074e49':'#80b5a6','#2b7166',k)+label(...b.c,b.id.replace('模拟 ','').replace('图斑 ','').replace('号楼','').split('·').at(-1),k*(a.keys.length>15?9:12),on?'white':'#143931')+'</g>'
+  svg+='<g class="block" data-building="'+key+'"><title>'+esc(b.id)+' · '+b.f+' 层</title>'+polygon(b.p,on?'#074e49':'#80b5a6','#2b7166',k)+(a.south&&a.keys.length>35&&!on?'':label(...b.c,b.id.replace('模拟 ','').replace('图斑 ','').replace('号楼','').split('·').at(-1),k*(a.keys.length>15?9:12),on?'white':'#143931'))+'</g>'
  }
  const span=h>350?100:50,u=x-w*.46,v=z+h*.44
  svg+=label(x+w*.43,z-h*.425,'N ↑',14*k)+linePath([[u,v],[u+span,v]],k*3,'#294f51')+label(u+span/2,v-11*k,span+' m',11*k)+'</svg>'
@@ -647,7 +707,7 @@ function lotDiagram(a){
  const info=a.checked?'<div class="registration"><b>百度地图 · 卫星图辅助定位</b><br>按附近道路交点对齐，参考点残差约 '+(a.index===31?'4–6':'1–12')+' 米。该范围只描述路口对齐情况。卫星图未标拍摄日期，楼座和窗位仍有偏差。</div>':''
  const bd='https://map.baidu.com/search/'+search
  const ll=[(31.16697-z/110878).toFixed(5),(121.4717+x/95336).toFixed(5)]
- return '<h3>楼位核对 · '+a.keys.length+' 栋</h3>'+svg+'<small>点绿色楼栋进入鸟瞰。灰蓝为估算配套，灰绿为相邻楼栋。边界和道路仅供定位。</small>'+info+(a.annex||[]).map(o=>'<p class="support">'+esc(o.name)+'　约 '+o.h+' m</p>').join('')+'<div class="refs">'+link(bd,'百度地图')+link('https://uri.amap.com/search?keyword='+search+'&city=上海&callnative=0','高德地图')+link(portal,'上海详细规划一张图')+link('https://www.openstreetmap.org/#map=18/'+ll.join('/'),'街区底图')+'</div>'
+ return '<h3>楼位核对 · '+a.keys.length+(a.south?' 个楼段':' 栋')+'</h3>'+svg+'<small>点绿色楼栋进入鸟瞰。灰蓝为估算配套，灰绿为相邻楼栋。边界和道路仅供定位。</small>'+info+(a.annex||[]).map(o=>'<p class="support">'+esc(o.name)+'　约 '+o.h+' m</p>').join('')+'<div class="refs">'+link(bd,'百度地图')+link('https://uri.amap.com/search?keyword='+search+'&city=上海&callnative=0','高德地图')+link(portal,'上海详细规划一张图')+link('https://www.openstreetmap.org/#map=18/'+ll.join('/'),'街区底图')+'</div>'
 
 }
 function peers(){
