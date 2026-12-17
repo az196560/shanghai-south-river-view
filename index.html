@@ -2,10 +2,11 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#f6f9f7">
 <title>上海滨江南段-视野模拟</title>
 <meta name="description" content="在上海黄浦江两岸，按板块、项目、楼栋与楼层比较窗景、历史价格和规划遮挡。">
-<link rel="stylesheet" href="./style.css?v=20261217b">
+<link rel="stylesheet" href="./style.css?v=20261217c">
 </head><body class="overview">
 <svg width="0" height="0" style="position:absolute" xmlns="http://www.w3.org/2000/svg"><defs>
 <symbol id="logo" viewBox="0 0 38 38"><g stroke="currentColor" stroke-width="2.5" stroke-linecap="round" fill="none"><path d="M6 23V10l8-4v14m5-2V4l7 4v10m5-2V12"/><path d="M3 29Q11 21 19 24T35 19M5 34Q11 28 19 30T33 26"/></g></symbol>
+<symbol id="orth" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 14h18M11 3v11M15 14v7"/></symbol>
 <symbol id="cube" viewBox="0 0 24 24"><path d="m12 2 9 5v10l-9 5-9-5V7zM3 7l9 5 9-5M12 12v10"/></symbol>
 <symbol id="pane" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="17" rx="2"/><path d="M10 3v17M2 21h20M14 10l3-3m-3 7 4-4"/></symbol>
 <symbol id="split" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 2v20M6 12h3m6 0h3"/></symbol>
@@ -23,7 +24,7 @@
 </defs></svg>
 <header>
  <div class="brand"><button id="home" aria-label="上海滨江南段-视野模拟" title="返回两岸总览"><svg><use href="#logo"/></svg><b>上海滨江南段-视野模拟</b></button><button id="browse" title="浏览沿江新盘">沿江新盘 <b id="nSites"></b>⌄</button></div>
- <nav id="mode" class="seg"><button data-mode="air" class="on"><svg><use href="#cube"/></svg>鸟瞰</button><button data-mode="win"><svg><use href="#pane"/></svg>窗景</button><button data-mode="split"><svg><use href="#split"/></svg>规划对比</button></nav>
+ <nav id="mode" class="seg"><button data-mode="air" class="on"><svg><use href="#cube"/></svg>鸟瞰</button><button data-mode="map" title="正上方俯视 · 正交投影"><svg><use href="#orth"/></svg>俯视</button><button data-mode="win"><svg><use href="#pane"/></svg>窗景</button><button data-mode="split"><svg><use href="#split"/></svg>规划对比</button></nav>
  <div class="tools"><button id="openMap" title="查看控规地图"><svg><use href="#map"/></svg><span>控规地图</span></button><button id="about" title="资料与精度"><svg><use href="#info"/></svg><span>资料与精度</span></button></div>
 </header>
 <main id="stage"><canvas id="scene" aria-label="浦东前后滩及徐汇滨江三维模型，拖动平移，右键或双指旋转，滚轮或双指缩放" tabindex="0"></canvas>
@@ -44,6 +45,7 @@
   <div><button id="reset" title="还原视角"><svg><use href="#target"/></svg></button><button id="clear" title="全景 / 显示面板"><svg><use href="#hide"/></svg></button></div>
  </div>
  <div id="look" class="paper" hidden><div class="line"><b id="degrees"></b><span>水平视角内的可见江面角宽</span></div><div id="rays"></div><small id="occlude"></small></div>
+ <div id="ruler" hidden></div>
  <div id="hint">拖动平移 · 双指缩放或旋转</div>
  <div id="base"><span id="notes">规划推演 · 非交付实景</span><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a></div>
  <div id="loading">载入两岸三维地图…</div>
@@ -73,5 +75,5 @@
  </div>
 </aside>
 <dialog id="dialog"><div class="line dialogTop"><h2 id="dialogTitle"></h2><button id="dismiss" title="关闭"><svg><use href="#close"/></svg></button></div><div id="content"></div></dialog>
-<script type="module" src="./app.js?v=20261217b"></script>
+<script type="module" src="./app.js?v=20261217c"></script>
 </body></html>

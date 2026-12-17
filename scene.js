@@ -206,14 +206,16 @@ class Batch{
 }
 function water(scene,map){
  const water=new Batch();for(let p of [map.river,...map.water])water.cap(p,.09,'#ffffff')
- const mat=new T.ShaderMaterial({side:T.DoubleSide,vertexShader:`varying vec3 pt;
+ const mat=new T.ShaderMaterial({side:T.DoubleSide,uniforms:{aerial:{value:false},vertical:{value:false}},vertexShader:`varying vec3 pt;
  void main(){pt=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
- fragmentShader:`varying vec3 pt;
+ fragmentShader:`varying vec3 pt; uniform bool aerial; uniform bool vertical;
  float noise(vec2 p){vec2 i=floor(p); vec2 f=fract(p);f=f*f*(3.-2.*f);vec4 u=fract(sin(dot(i, vec2(81.21,37.75))+vec4(0.,81.21,37.75,118.96))*3571.36);return mix(mix(u.x,u.y,f.x),mix(u.z,u.w,f.x),f.y);}
  void main(){vec2 p=pt.xz; vec3 eye=normalize(cameraPosition-pt); float f=pow(1.-abs(eye.y),3.); float n=noise(p*vec2(.13,.87))*.55+noise(p*vec2(.07, .42))*.45; float d=length(cameraPosition-pt);
  vec3 c=mix(vec3(.185,.48,.53),vec3(.51,.718,.786),f)+.061*(noise(p*.017)-.4)+.105*(n-.47);c+=smoothstep(.73,.95,n)*.19;
- gl_FragColor=vec4(mix(c,vec3(.86,.90,.91),smoothstep(680.,3600.,d)),1.);}`})
+ if(vertical)c=vec3(.30,.593,.652)+.025*(noise(p*.013)-.5);
+ gl_FragColor=vec4(aerial?c:mix(c,vec3(.86,.90,.91),smoothstep(680.,3600.,d)),1.);}`})
  water.draw(scene,null,mat)
+ return mat
 }
 
 function architecture(scene,map){
@@ -317,9 +319,25 @@ export function marker(eyeP,t,q){
  let pos=(s,y)=>[p[0]+s*delta[0],y,p[1]+s*delta[1]]
  return [pos(-wide,t.level(q.f)+.22),pos(wide,t.level(q.f)+.22),pos(wide,t.level(q.f)+t.pitch-.1),pos(-wide,t.level(q.f)+t.pitch-.1)]
 }
+// Keep individual roofs readable even when the ground textures are downsampled.
+function mapEdges(parent,buildings,color,opacity){
+ const coords=[]
+ for(const o of buildings){
+  if(o.anchor||o.form==='hill')continue
+  let prev=o.p.at(-1)
+  for(const p of o.p){
+   coords.push(prev[0],o.top+.15,prev[1],p[0],o.top+.15,p[1]);prev=p
+  }
+ }
+ const geometry=new T.BufferGeometry()
+ geometry.setAttribute('position',new T.Float32BufferAttribute(coords,3))
+ const edges=new T.LineSegments(geometry,new T.LineBasicMaterial({color,transparent:true,opacity,depthWrite:false}))
+ parent.add(edges)
+ return edges
+}
 export class Scene{
  constructor(el,map){
-  this.map=map;this.camera=new T.PerspectiveCamera(44,1,1,8000);this.el=el
+  this.map=map;this.perspective=new T.PerspectiveCamera(44,1,1,8000);this.vertical=new T.OrthographicCamera(-1,1,1,-1,1,2000);this.el=el
   woods(map);this.ground=ground(map,1850,2048)
   let gl=el.getContext('webgl2',{alpha:true,antialias:true,preserveDrawingBuffer:true})
   if(!gl){this.ctx=el.getContext('2d');return}
@@ -339,7 +357,7 @@ export class Scene{
   scene.add(this.westPlane)
   this.southPlane=new T.Mesh(new T.PlaneGeometry(3200,3200),new T.MeshBasicMaterial({map:texture(ground(map,3200,2048,false,1,-60,3020))}))
   this.southPlane.rotation.x=-Math.PI/2;this.southPlane.position.set(-60,0,3020);scene.add(this.southPlane)
-  water(scene,map);this.plans=architecture(scene,map);vegetation(scene)
+  this.water=water(scene,map);this.plans=architecture(scene,map);vegetation(scene)
   let existing=new Batch()
   for(let o of map.context.filter(o=>o.displaced))existing.prism(o.p,0,o.top,'#c6c9c5')
   this.previous=existing.draw(scene)
@@ -373,9 +391,16 @@ export class Scene{
   let ball=new T.Mesh(new T.SphereGeometry(1.6,12,8),new T.MeshBasicMaterial({color:0xffffe0,depthTest:false,transparent:true}));ball.position.set(e.p[0],e.y,e.p[1]);ball.renderOrder=13;g.add(ball)
  }
  setup(x,y,w,h,view){
-  let cam=this.camera
-  cam.aspect=w/h;cam.fov=view.vf;cam.near=view.aerial?Math.max(.4,view.distance/350):.12;cam.far=7000;cam.updateProjectionMatrix()
-  if(view.shift){const [l,b]=view.shift,m=cam.projectionMatrix.elements;m[0]*=(h-b)/h;m[5]*=(h-b)/h;m[8]=-l/w;m[9]=-b/h;cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert()}
+  const cam=this.camera=view.ortho?this.vertical:this.perspective
+  this.shift=view.shift||[0,0]
+  if(view.ortho){
+   const [l,b]=this.shift,k=view.mpp/2
+   cam.left=-(w+l)*k;cam.right=(w-l)*k;cam.top=(h-b)*k;cam.bottom=-(h+b)*k
+   cam.updateProjectionMatrix()
+  }else{
+   cam.aspect=w/h;cam.fov=view.vf;cam.near=view.aerial?Math.max(.4,view.distance/350):.12;cam.far=view.aerial?16000:7000;cam.updateProjectionMatrix()
+   if(view.shift){const [l,b]=view.shift,m=cam.projectionMatrix.elements;m[0]*=(h-b)/h;m[5]*=(h-b)/h;m[8]=-l/w;m[9]=-b/h;cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert()}
+  }
   cam.position.set(...view.pos);cam.rotation.order='YXZ';cam.rotation.set(view.pitch*DEG,-view.yaw*DEG,0,'YXZ');cam.updateMatrixWorld()
   this.viewport={x,y,w,h}
  }
@@ -387,7 +412,16 @@ export class Scene{
   this.setup(x,y,w,h,view)
   if(!this.ren){
    soft(this,view,q,plan,scale);return}
-  this.scene.fog.density=view.overview?Math.min(.000205,.47/view.distance):.00056
+  this.scene.fog.density=view.aerial?0:.00056
+  this.water.uniforms.aerial.value=view.aerial
+  this.water.uniforms.vertical.value=!!view.ortho
+  if(view.ortho&&!this.edges)this.edges=[
+   mapEdges(this.scene,this.map.context.filter(o=>!o.displaced).concat(annex),0x456269,.43),
+   mapEdges(this.scene,towers,0x105c5b,.85),
+   mapEdges(this.previous,this.map.context.filter(o=>o.displaced),0x456269,.43),
+   mapEdges(this.plans,future,0x924e18,.68)
+  ]
+  for(const layer of this.edges||[])layer.visible=!!view.ortho
   this.focus.visible=view.aerial&&!view.overview;this.previous.visible=!plan;this.sphere.visible=plan;this.plans.visible=plan;this.plans.scale.y=scale
   if(plan&&this.planKey!==scale){this.planTex?.dispose();this.planTex=texture(ground(this.map,1850,2048,true,scale));this.westPlan?.dispose();this.westPlan=texture(ground(this.map,2048,2048,true,scale,-1240,-2350));this.planKey=scale}
   this.westPlane.material.map=plan?this.westPlan:this.westBase
@@ -405,7 +439,7 @@ function pixels(c){return new Uint32Array(c.getContext('2d').getImageData(0,0,c.
 function soft(s,view,q,plan,scale){
  let {x:X,y:Y,w:W,h:H}=s.viewport
  const {pos:[ex,ey,ez],yaw,pitch,vf}=view,[l,b]=view.shift||[0,0],sy=Math.sin(yaw*DEG),cy=Math.cos(yaw*DEG),sp=Math.sin(pitch*DEG),cp=Math.cos(pitch*DEG)
- const W0=W,H0=H, density=view.overview?.000000044:.00000032
+ const W0=W,H0=H, density=view.aerial?0:.00000032
  W=Math.max(2,Math.round(W));H=Math.max(2,Math.round(H))
  const mx=(W+l)*.5,my=(H-b)*.5,f=my/Math.tan(vf*DEG/2),fog=rgb(213,229,237),ctx=s.ctx
  const img=ctx.createImageData(W,H),buf=new Uint32Array(img.data.buffer),zbuf=new Float32Array(W*H)
@@ -422,11 +456,11 @@ function soft(s,view,q,plan,scale){
    let sky=blend(rgb(219,233,239),rgb(102,172,216),clamp(down*1.6,0,1)**.66)
    buf.fill(sky,off,off+W);continue
   }
-  let t=-ey/down,fw=t*(cp-ry*sp),dx=cy*t/f,dz=sy*t/f,wx=ex+fw*sy-mx*dx,wz=ez-fw*cy-mx*dz,haze=1-Math.exp(-density*1.18*t*t)
-  if(t>=(view.overview?6900:4200)){buf.fill(fog,off,off+W);continue}
+  let t=view.ortho?view.distance:-ey/down,fw=t*(cp-ry*sp),dx=cy*t/f,dz=sy*t/f,wx=ex+fw*sy-mx*dx,wz=ez-fw*cy-mx*dz,haze=1-Math.exp(-density*1.18*t*t)
+  if(t>=(view.aerial?7000:4200)){buf.fill(fog,off,off+W);continue}
   for(let i=0;i<W;i++,wx+=dx,wz+=dz){
    let c=s.south&&wx>-1659&&wx<1539&&wz>1421&&wz<4619?s.south[(((wz-1420)*.64)|0)*2048+(((wx+1660)*.64)|0)]:wx>-2264&&wx<-216&&wz>-3374&&wz<-1326?westGround[((3374+wz)|0)*2048+((2264+wx)|0)]:(Math.abs(wx)<924&&Math.abs(wz)<924)?local[((1024+wz*1.107027)|0)*2048+((1024+wx*1.107027)|0)]:Math.abs(wx)>6298||Math.abs(wz)>6298?fog:far[((1024+wz*.16253968)|0)*2048+((1024+wx*.16253968)|0)]
-   if((c&255)===97&&(c>>8&255)===153){
+   if(!view.ortho&&(c&255)===97&&(c>>8&255)===153){
     hash=(hash*16807)%2147483647
     let v=(hash/2147483647-.5)*16+Math.sin(wx*.13+wz*.44)*3+Math.cos(wz*.054-wx*.037)*3-down*24
     c=rgb(72+v,151+v,165+v)
@@ -439,8 +473,8 @@ function soft(s,view,q,plan,scale){
   return [x*cy+z*sy,a*cp-r*sp,r*cp+a*sp,u,h]
  }
  function project(a){
-  let k=1/a[2]
-  return [mx+a[0]*k*f,my-a[1]*k*f,k,a[3]*k,a[4]*k]
+  let k=1/a[2],ratio=view.ortho?1/view.mpp:k*f
+  return [mx+a[0]*ratio,my-a[1]*ratio,k,a[3]*k,a[4]*k]
  }
  const all=s.map.context.concat(towers,annex,plan?future:[])
  // A clipped planar face. Interpolate reciprocal depth, facade width and elevation on each span.
@@ -507,10 +541,12 @@ function soft(s,view,q,plan,scale){
   let h=o.top*(o.future?scale:1),p=o.p
   let dx=o.c[0]-ex,dz=o.c[1]-ez,dy=h/2-ey,depth=cp*(sy*dx-cy*dz)+sp*dy
   let rad=o.r+h*.5
-  if(depth+rad<.12||depth>(view.overview?6400:3600)||Math.abs(dx*cy+dz*sy)*f>Math.max(mx,W-mx)*(depth+rad)+rad*f)continue
+  if(view.ortho){
+   if(Math.abs(dx*cy+dz*sy)>Math.max(mx,W-mx)*view.mpp+o.r||Math.abs(dx*sy-dz*cy)>Math.max(my,H-my)*view.mpp+o.r)continue
+  }else if(depth+rad<.12||depth>(view.aerial?7000:3600)||Math.abs(dx*cy+dz*sy)*f>Math.max(mx,W-mx)*(depth+rad)+rad*f)continue
   let haze=clamp(1-Math.exp(-density*depth*depth),0,.985)
   let chosen=view.aerial&&!view.overview&&o.key===q.key,det=o.ph||o.future,base=o.ph?o.level(o.min):0
-  for(let i=0;i<p.length;i++){
+  if(!view.ortho)for(let i=0;i<p.length;i++){
    let a=p[i],b=p[(i+1)%p.length],x=b[0]-a[0],z=b[1]-a[1],len=Math.hypot(x,z)
    if(len<.01||(ex-a[0])*(-z)+(ez-a[1])*x<=0)continue
    let sun=.79+.25*Math.max(0,(x*.71+z*.7)/len)+.045*(z/len),shine=c=>blend(tone(c,sun),fog,haze)
@@ -533,23 +569,35 @@ function soft(s,view,q,plan,scale){
  }
  if(plan){
   let a=cam(globe.c,globe.r)
-  let [cx,cz,iz]=project(a),r=f*globe.r*iz
+  let [cx,cz,iz]=project(a),r=globe.r*(view.ortho?1/view.mpp:f*iz)
   if(iz>0)for(let y=Math.max(0,Math.floor(cz-r));y<Math.min(H,cz+r);y++){
    for(let x=Math.max(0,Math.floor(cx-r));x<Math.min(W,cx+r);x++){
     let u=(x-cx)/r,v=(y-cz)/r
     if(u*u+v*v>1||iz<zbuf[y*W+x])continue
-    buf[y*W+x]=blend(tone(rgb(248,189,113),.82-.14*v+.22*Math.sqrt(1-u*u-v*v)),fog,clamp(.00035/iz,0,1))
+    buf[y*W+x]=blend(tone(rgb(248,189,113),.82-.14*v+.22*Math.sqrt(1-u*u-v*v)),fog,view.aerial?0:clamp(.00035/iz,0,1))
    }
   }
  }
  ctx.putImageData(img,Math.round(X),Math.round(Y))
  ctx.save();ctx.beginPath();ctx.rect(X,Y,W,H);ctx.clip()
+ if(view.ortho){
+  ctx.save()
+  ctx.translate(X+mx,Y+my);ctx.scale(1/view.mpp,1/view.mpp)
+  ctx.rotate(-yaw*DEG);ctx.translate(-ex,-ez)
+  const radius=Math.hypot(Math.max(mx,W-mx),Math.max(my,H-my))*view.mpp
+  for(const o of all){
+   if(o.anchor||plan&&o.displaced||Math.abs(o.c[0]-ex)>radius+o.r||Math.abs(o.c[1]-ez)>radius+o.r)continue
+   if(o.form==='hill')path(ctx,o.p,'#a0b96e','#8fa75b',view.mpp)
+   else path(ctx,o.p,null,o.future?'#b77936':o.ph?'#246860':'#45626975',view.mpp)
+  }
+  ctx.restore()
+ }
  for(let [x,z,h,r,i]of trees){
   let a=cam([x,z],h*.75);if(a[2]<1||a[2]>1850)continue
-  let [u,v,iz]=project(a),rad=r*iz*f
+  let [u,v,iz]=project(a),rad=r*(view.ortho?1/view.mpp:iz*f)
   if(u<0||v<0||u>=W||v>=H||rad<.86||iz<zbuf[(v|0)*W+(u|0)])continue
   const c=['#769357','#8fa761','#5c835b','#698c64','#8fa96b'][i]
-  ctx.globalAlpha=clamp(1-(a[2]-320)*.00047,.26,1)
+  ctx.globalAlpha=view.aerial?1:clamp(1-(a[2]-320)*.00047,.26,1)
   flat(ctx,u+X,v+Y,rad*1.06,'#446c56');flat(ctx,u+X-.07*rad,v+Y-.29*rad,rad*.96,c)
  }
  if(view.aerial&&!view.overview){

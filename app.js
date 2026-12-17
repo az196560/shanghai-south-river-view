@@ -1,9 +1,9 @@
 import {areas,places,streetBlocks,kinds,zoneIndex,blockAt,bounds,prepare,temporary,evidence,districtRefs,heightNote,outline} from './explore.js'
 import {southPins,sources as southSources,lanes,trails,reserves} from './sanlin.js'
-import {gestures,panDelta} from './gestures.js'
+import {gestures,panDelta} from './gestures.js?v=20261217c'
 import {parcels,streets} from './west.js'
 import {future,west,DEG,vec,projects,districtData,position,towardWater,clamp,bearing,lots,blocks,lookup,slot,unit,eye,names,phases,marks,towers,refs,world,scan,stats,hits} from './model.js?v=20261217b'
-import {Scene} from './scene.js?v=20261217b'
+import {Scene} from './scene.js?v=20261217c'
 const $=s=>document.getElementById(s),$$=s=>Array.from(document.querySelectorAll(s)),icon=id=>'<svg><use href="#'+id+'"/></svg>',mobile=()=>innerWidth<=760
 const link=(url,s)=>'<a target="_blank" rel="noopener noreferrer" href="'+url+'">'+s+'</a>'
 const get=file=>fetch('./'+file+'.json?v=20261215').then(r=>r.json())
@@ -13,6 +13,7 @@ let overview=true,chosenZone='全部',nextMode='air'
 let q={key:'',k:0,f:18,eye:1.6,shift:0,win:0,layout:'',flip:false}
 let showHeights=false,filter='',region='全部',band='全部',currentSite,selectedYear='全部'
 let map,urls,scene,frame=0,mode='air',plan=true,scale=1,rays=[],lastKey='',lastLook
+let flatMap=false,mapYaw=0
 let zoom=1,yaw=0,pitch=0,distance=0,ax=0,az=0,ay=0
 const inside=(p,s)=>s.some(([x,y,w,h])=>Math.abs(p[0]-x)<w&&Math.abs(p[1]-y)<h)
 const set=(id,s)=>$(id).textContent=s
@@ -78,7 +79,7 @@ function refresh(floorOnly=false){
  let unsure=ext?(t.anchor?'点小地图可移动视点 · 缺楼栋轮廓，未计本盘自遮挡':t.model.layoutNote||'按建筑轮廓估算，立面取样位置不对应真实房号'):inferred?'12# 中间套 · D 型待核，按中间户立面估算':ref?'借用 F 型过程稿 · 门牌均面积约 195–196 ㎡':!t.doors[k]?'门牌待核 · 按相对户位模拟':topDuplex?'顶部楼层可能为复式，采用标准层窗位':!src?'暂无匹配户型图 · 按立面估算窗位':t.ph===2&&['3','5','7','8','12西','12东','13'].includes(t.id)?'门牌或左右户对应待核 · 估算窗位':(g?'客厅取侧向窗位 · ':'')+'按标准层估算窗位'
  if(t.project?.yunjin&&t.model.flat&&type.endsWith('复'))unsure=type+'楼层仅按分布图估计，未按标准层匹配户型'
  set('uncertain',t.key==='1-5'?'19、20 号按户型匹配，东西位置待核':unsure)
- $('enter').innerHTML=mode==='air'?icon('eye')+'进入窗景':mobile()?icon('eye')+'查看窗景':icon('cube')+'返回鸟瞰'
+ $('enter').innerHTML=mode==='air'?icon('eye')+'进入窗景':mobile()?icon('eye')+'查看窗景':flatMap?icon('orth')+'返回俯视':icon('cube')+'返回鸟瞰'
  $('plan').setAttribute('aria-pressed',plan);$('plan').disabled=mode==='split';show('planBox',mode!=='split');show('layerMenu',false)
  show('splitter',mode==='split');show('hint',mode==='air');show('look',mode!=='air')
  set('notes',currentSite.trial?'住宅与灰蓝配套均为推演 · 两组都计入':(plan||mode==='split'?'砂金色为规划推演':'周边基底')+' · 窗景估算')
@@ -126,9 +127,23 @@ function reset(){
  else {yaw=eye(q).yaw;pitch=-6}
  draw()
 }
+function syncMode(){
+ const selected=mode==='air'&&flatMap?'map':mode
+ $$('#mode button').forEach(el=>{
+  const on=selected===el.dataset.mode
+  el.classList.toggle('on',on);el.setAttribute('aria-pressed',on)
+ })
+ set('hint',mapHint())
+}
+function setProjection(flat){
+ flatMap=flat;mapYaw=0
+ if(flat&&mobile()&&!overview)compact(true)
+ if(mode!=='air'){setMode('air');return}
+ syncMode();draw()
+}
 function setMode(m){
  mode=m;document.body.dataset.mode=m
- $$('#mode button').forEach(el=>el.classList.toggle('on',m===el.dataset.mode))
+ syncMode()
  compact(mobile()||mode==='split');reset();refresh()
 }
 function draw(){if(scene&&!frame)frame=requestAnimationFrame(render)}
@@ -136,6 +151,7 @@ function makeView(w,h){
  const air=mode==='air',e=eye(q),[sx,sz]=vec(yaw)
  let pos=air?[ax-sx*distance*Math.cos(DEG*pitch),ay-distance*Math.sin(DEG*pitch),az-sz*distance*Math.cos(DEG*pitch)]:[e.p[0],e.y,e.p[1]]
  let vf=air?clamp(2*Math.atan(1.00*h/w*.69)/DEG,37,66):clamp(2*Math.atan(Math.tan((mobile()?72:86)*DEG/2)*h/w/zoom)/DEG,18,98)
+ if(air&&flatMap)return {pos:[ax,1000,az],yaw:mapYaw,pitch:-90,vf,distance,aerial:true,overview,ortho:true,mpp:2*distance*Math.tan(vf*DEG/2)/h}
  return {pos,yaw,pitch,vf,distance,aerial:air,overview,hf:2*Math.atan(Math.tan(vf*DEG/2)*w/h)/DEG}
 }
 function pin(x,y,text,style=''){let el=document.createElement('div');el.className='pin '+style;el.style.left=x+'px';el.style.top=y+'px';let b=document.createElement('b');b.textContent=text;el.append(b);$('markers').append(el)}
@@ -221,8 +237,15 @@ function render(){
   points(view,0)
  }
  lastLook=view
- $('needle').style.transform='rotate('+(-yaw)+'deg)'
- $('compass').title='朝向 '+dirName(yaw)+' '+Math.round(bearing(yaw))+'° · 点按朝北'
+ $('needle').style.transform='rotate('+(-view.yaw)+'deg)'
+ $('compass').title='朝向 '+dirName(view.yaw)+' '+Math.round(bearing(view.yaw))+'° · 点按朝北'
+ show('ruler',!!view.ortho)
+ if(view.ortho){
+  const max=view.mpp*(small?85:128),base=10**Math.floor(Math.log10(max))
+  const meters=base*(max>=5*base?5:max>=2*base?2:1)
+  set('ruler',meters>=1000?meters/1000+' 千米':meters+' 米')
+  $('ruler').style.width=meters/view.mpp+'px'
+ }
  if(!view.aerial){
   const statsAll=rays.map(s=>stats(s,yaw,view.hf))
   $('look').querySelector('span').textContent='可见江面角宽 · 视角 '+Math.round(view.hf)+'°'
@@ -234,29 +257,57 @@ function render(){
  show('loading',false)
 }
 
-function zoomBy(r){if(mode==='air')distance=clamp(distance/r,115,3650);else zoom=clamp(zoom*r,.63,3.1);draw()}
+function zoomBy(r,x,y){
+ if(mode==='air'){
+  const prev=distance
+  distance=clamp(distance/r,115,3650)
+  // Anchor a vertical zoom to the world location under the pointer or pinch.
+  if(flatMap&&lastLook?.ortho&&x!=null){
+   const box=scene.el.getBoundingClientRect(),[l,b]=scene.shift
+   const dx=x-box.left-(box.width+l)/2,dy=y-box.top-(box.height-b)/2
+   const [u,v]=panDelta(dx,dy,mapYaw,-90,distance-prev,lastLook.vf,scene.panHeight)
+   ax+=u;az+=v
+  }
+ }else zoom=clamp(zoom*r,.63,3.1)
+ draw()
+}
 function pick(x,y){
  if(mode!=='air'||!lastLook)return
  const {pos}=lastLook,cam=scene.camera,screen=scene.el.getBoundingClientRect()
- let p=cam.position.clone().set(2*(x-screen.left)/screen.width-1,1-2*(y-screen.top)/screen.height,.5).unproject(cam).sub(cam.position).normalize(),r=Math.hypot(p.x,p.z)
+ const point=cam.position.clone().set(2*(x-screen.left)/screen.width-1,1-2*(y-screen.top)/screen.height,.5).unproject(cam)
  let near=Infinity,chosen=null
  const all=overview?[...towers,...map.context]:towers
- for(let t of all){
-  if(t.anchor||plan&&t.displaced||t.form==='hill')continue
-  if(Math.abs((t.c[0]-pos[0])*p.z-(t.c[1]-pos[2])*p.x)>r*t.r)continue
-  let d=hits([pos[0],pos[2]],[p.x/r,p.z/r],t.p),top=(t.top-pos[1])/p.y*r
-  if(!d.length)continue
-  let start=d[0],alt=pos[1]+start*p.y/r
-  if(alt>t.top&&d.at(-1)>=top&&top>start)start=top
-  else if(alt>t.top||alt<0)continue
-  if(start<near){near=start;chosen=t}
+ // Parallel rays start at the clicked map position, not at the camera centre.
+ if(lastLook.ortho){
+  for(const t of all){
+   if(t.anchor||plan&&t.displaced||t.form==='hill'||t.top<=(chosen?.top??0))continue
+   if(Math.abs(t.c[0]-point.x)>t.r||Math.abs(t.c[1]-point.z)>t.r)continue
+   if(hits([point.x,point.z],[1,0],t.p).length%2)chosen=t
+  }
+  if(!chosen&&overview&&category==='街坊'){
+   const b=blockAt(point.x,point.z)
+   if(b)inspectBlock(b)
+  }
+ }else{
+  const p=point.sub(cam.position).normalize(),r=Math.hypot(p.x,p.z)
+  for(let t of all){
+   if(t.anchor||plan&&t.displaced||t.form==='hill')continue
+   if(Math.abs((t.c[0]-pos[0])*p.z-(t.c[1]-pos[2])*p.x)>r*t.r)continue
+   let d=hits([pos[0],pos[2]],[p.x/r,p.z/r],t.p),top=(t.top-pos[1])/p.y*r
+   if(!d.length)continue
+   let start=d[0],alt=pos[1]+start*p.y/r
+   if(alt>t.top&&d.at(-1)>=top&&top>start)start=top
+   else if(alt>t.top||alt<0)continue
+   if(start<near){near=start;chosen=t}
+  }
+  if(!chosen&&overview&&p.y<0&&category==='街坊'){
+   const b=blockAt(pos[0]-p.x*pos[1]/p.y,pos[2]-p.z*pos[1]/p.y)
+   if(b)inspectBlock(b)
+  }
  }
  if(chosen){
   if(!chosen.key){pickContext(chosen);return}
-  choose(chosen.key);if(mobile())compact(false)
- }else if(overview&&p.y<0&&category==='街坊'){
-  const b=blockAt(pos[0]-p.x*pos[1]/p.y,pos[2]-p.z*pos[1]/p.y)
-  if(b)inspectBlock(b)
+  choose(chosen.key);if(mobile())compact(flatMap)
  }
 }
 function events(){
@@ -271,7 +322,8 @@ function events(){
  },true)
  window.addEventListener('resize',draw)
  $('mode').onclick=e=>{let b=e.target.closest('[data-mode]');if(!b)return
-  if(overview&&b.dataset.mode!=='air'){nextMode=b.dataset.mode;atlas();return}
+  if(b.dataset.mode==='map'||b.dataset.mode==='air'){setProjection(b.dataset.mode==='map');return}
+  if(overview){nextMode=b.dataset.mode;atlas();return}
   setMode(b.dataset.mode)}
  $('summary').onclick=()=>compact(!$('panel').classList.contains('compact'))
  $('phases').onclick=e=>{let b=e.target.closest('[data-ph]');if(b)choose(b.dataset.ph==='1'?'1-5':'2-6')}
@@ -314,9 +366,9 @@ function events(){
  $('windows').onclick=e=>{if(e.target.dataset.win!=null){q.win=+e.target.dataset.win;q.shift=0;if(mode!=='air')reset();refresh()}}
  $('enter').onclick=()=>{if(mode!=='air'&&mobile())compact(true);else setMode(mode==='air'?'win':'air')}
  $('clear').onclick=()=>{document.body.classList.toggle('clean');draw()}
- $('reset').onclick=reset
+ $('reset').onclick=()=>{mapYaw=0;reset()}
  $('zoomin').onclick=()=>zoomBy(1.25);$('zoomout').onclick=()=>zoomBy(.8)
- $('compass').onclick=()=>{yaw=0;draw()}
+ $('compass').onclick=()=>{if(mode==='air'&&flatMap)mapYaw=0;else yaw=0;draw()}
  $('plan').onclick=()=>{plan=!plan;refresh()}
  $('layersBtn').onclick=()=>show('layerMenu',$('layerMenu').hidden)
  $('labels').onchange=draw
@@ -331,16 +383,17 @@ function events(){
  gestures(el,{
   air:()=>mode==='air',start:()=>show('layerMenu',false),scale:zoomBy,tap:pick,
   pan(dx,dy){
-   const [x,z]=panDelta(dx,dy,yaw,pitch,distance,lastLook?.vf||50,scene.panHeight||el.clientHeight)
+   const [x,z]=panDelta(dx,dy,flatMap?mapYaw:yaw,flatMap?-90:pitch,distance,lastLook?.vf||50,scene.panHeight||el.clientHeight)
    ax+=x;az+=z;draw()
   },
   turn(dx,dy){
+   if(mode==='air'&&flatMap){mapYaw=bearing(mapYaw-dx*.27);draw();return}
    yaw=bearing(yaw-dx*(mode==='air'?.27:.2/zoom));pitch=clamp(pitch+dy*(mode==='air'?.17:.16/zoom),mode==='air'?-89:-76,mode==='air'?-5:70)
    draw()
   }
  })
- el.addEventListener('wheel',e=>{e.preventDefault();zoomBy(Math.exp(-clamp(e.deltaY,-250,250)*.0015))},{passive:false})
- el.onkeydown=e=>{if(e.key==='ArrowLeft')yaw-=5;else if(e.key==='ArrowRight')yaw+=5;else if(e.key==='ArrowUp')floor(q.f+1);else if(e.key==='ArrowDown')floor(q.f-1);else return;e.preventDefault();draw()}
+ el.addEventListener('wheel',e=>{e.preventDefault();zoomBy(Math.exp(-clamp(e.deltaY,-250,250)*.0015),e.clientX,e.clientY)},{passive:false})
+ el.onkeydown=e=>{if(e.key==='ArrowLeft'||e.key==='ArrowRight'){let d=e.key==='ArrowLeft'?-5:5;if(mode==='air'&&flatMap)mapYaw+=d;else yaw+=d}else if(e.key==='ArrowUp')floor(q.f+1);else if(e.key==='ArrowDown')floor(q.f-1);else return;e.preventDefault();draw()}
 }
 async function start(){
  let [d,h,p,a,records,official]=await Promise.all(['city','heights','plans','projects','prices','registry'].map(get))
@@ -353,7 +406,9 @@ async function start(){
   const params=new URLSearchParams(location.hash.slice(1)),id=params.get('tower')
   let t=lookup(id)
   if(!t&&params.has('site')){let a=projects[Number(params.get('site'))-1];if(a)t=lookup(a.keys.find(k=>lookup(k).id==='31-02·3西')||a.keys[0])}
-  if(!t&&!params.has('mode'))home()
+  if(params.get('mode')==='map'){flatMap=true;mapYaw=0}
+  else if(params.get('mode')==='air')flatMap=false
+  if(!t&&(!params.has('mode')||params.get('mode')==='map'))home()
   else if(!t)choose(ordered()[0].keys[0])
   if(t){
    choose(t.key,clamp(parseInt(params.get('slot'))-1||0,0,t.types.length-1))
@@ -377,7 +432,7 @@ async function start(){
   else if(t&&params.has('proof'))projectSheet()
   else if(t&&params.has('peers')&&(t.project?.checked||t.project?.grade==='推演楼位'))peers()
   else if(params.has('atlas'))atlas()
-  else if(t&&mode==='air')compact(false)
+  else if(t&&mode==='air')compact(flatMap&&mobile())
  }
  window.addEventListener('hashchange',readHash);readHash()
 }
@@ -599,7 +654,7 @@ function externalLayout(){
  $('apply').onclick=()=>{$('dialog').close();setMode('win')}
 }
 function ordered(){return [...projects].sort((a,b)=>a.z-b.z||a.x-b.x)}
-function mapHint(){if(overview)return mobile()?'单指平移 · 点楼看视野':'拖动平移 · 右键旋转 · 滚轮缩放 · 点击建筑看视野';return mobile()?'单指平移 · 双指缩放或旋转':'拖动平移 · 右键旋转 · 滚轮缩放'}
+function mapHint(){if(flatMap)return mobile()?'单指平移 · 双指缩放或旋转':'正上方俯视 · 拖动平移 · 滚轮缩放 · 右键旋转';if(overview)return mobile()?'单指平移 · 点楼看视野':'拖动平移 · 右键旋转 · 滚轮缩放 · 点击建筑看视野';return mobile()?'单指平移 · 双指缩放或旋转':'拖动平移 · 右键旋转 · 滚轮缩放'}
 function home(){
  category='住宅';focusBlock=focusPlace=null;outline(scene)
  overview=true;nextMode='air';showHeights=false
@@ -656,7 +711,7 @@ function pickContext(o){
  if(o.key)return jumpTo(o.project||projects.find(a=>a.ph===o.ph),o.key)
  if(o.seq==null||o.form==='hill')return
  const t=temporary(o,map)
- choose(t.key,1);q.f=t.f;q.win=0;setMode('air');compact(false)
+ choose(t.key,1);q.f=t.f;q.win=0;setMode('air');compact(flatMap&&mobile())
 }
 function infoBank(i){
  const total=bounds.filter(b=>b.region===i)
@@ -738,7 +793,7 @@ function jumpTo(a,key){
  const chosen=key||a.keys.find(k=>lookup(k).id==='31-02·3西')||a.keys.find(k=>k===(a.yq===1?'1-6':'2-6'))||a.keys[0]
  const t=lookup(chosen)
  choose(chosen,t.sampling&&!t.anchor?Math.floor((t.types.length-1)/2):0)
- setMode(nextMode);if(mode==='air')compact(false);nextMode='air'
+ setMode(nextMode);if(mode==='air')compact(flatMap&&mobile());nextMode='air'
 }
 
 let atlasBase='',highlight=0

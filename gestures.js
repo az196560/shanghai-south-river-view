@@ -8,7 +8,7 @@ export function panDelta(dx,dy,yaw,pitch,distance,vf,height){
 export function gestures(el,{air,pan,turn,scale,tap,start}){
  const pointers=new Map()
  let moving=false,rotate=false
- const pair=()=>{let [a,b]=pointers.values();return [Math.hypot(a.x-b.x,a.y-b.y),Math.atan2(b.y-a.y,b.x-a.x),(a.y+b.y)/2]}
+ const pair=()=>{let [a,b]=pointers.values();return [Math.hypot(a.x-b.x,a.y-b.y),Math.atan2(b.y-a.y,b.x-a.x),(a.y+b.y)/2,(a.x+b.x)/2]}
  el.onpointerdown=e=>{
   if(pointers.size>=2)return
   start();el.setPointerCapture(e.pointerId)
@@ -23,9 +23,9 @@ export function gestures(el,{air,pan,turn,scale,tap,start}){
   let prev=pointers.size===2?pair():null
   moving=true;pointers.set(e.pointerId,e)
   if(prev){
-   const [d,t,y]=pair()
+   const [d,t,y,x]=pair()
    if(d>10&&prev[0]>10){
-    scale(d/prev[0])
+    scale(d/prev[0],x,y)
     if(air())turn(Math.atan2(Math.sin(t-prev[1]),Math.cos(t-prev[1]))*180/Math.PI/.27,y-prev[2])
    }
   }else if(air()&&!rotate&&!e.shiftKey)pan(dx,dy)
