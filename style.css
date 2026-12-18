@@ -218,3 +218,18 @@ header .brand{letter-spacing:0}
 body.clean #ruler{left:18px}
 @media(max-width:760px){#ruler,body.clean #ruler{top:58px;left:14px;bottom:auto}}
 @media(max-height:570px){#ruler{display:none}}
+.mapTag{position:absolute;transform:translate(-50%,-50%);white-space:nowrap;text-align:center;font:600 13px/1.2 system-ui,sans-serif;color:#254947;text-shadow:0 1px 2px #fff,0 -1px 2px #fff,1px 0 2px #fff,-1px 0 2px #fff}
+.mapTag.road{font-size:12px;font-weight:550;letter-spacing:1px;color:#4d5960;-webkit-text-stroke:3px #ffffffea;paint-order:stroke fill}
+.mapTag.arterial{font-size:13px;font-weight:650;color:#354950}
+.mapTag.estate,.mapTag.selected{font-weight:650;color:#fff;background:#15635ef5;border:1px solid #ffffffbf;border-radius:6px;padding:3px 6px;box-shadow:0 1px 4px #1a37374a;text-shadow:none}
+.mapTag.estate{font-size:14px}
+.mapTag.neighborhood{color:#365556;font-size:12px}
+.mapTag.point{font-size:12px;border-radius:5px;background:#fffaf0e6;color:#70583c;padding:2px 5px}
+.mapTag.park{background:#f3f9e6dd;color:#335f27}
+.mapTag.building{font-size:11px;background:#ffffffda;border-radius:4px;padding:2px 4px;color:#42545b;box-shadow:0 1px 3px #14393428}
+.mapTag.building span{display:block;font:500 11px/1.23 system-ui,sans-serif}
+.mapTag.building.home{color:#094e4d;background:#f7fffcf2;font-size:12px}
+.mapTag.building.future{background:#fff0ceea;color:#87460f}
+.mapTag.selected{background:#92471b;color:white;z-index:1}
+.roofLeader{position:absolute;height:1px;background:#346867;transform-origin:left center}
+@media(max-width:760px){.mapTag.estate{font-size:13px}}

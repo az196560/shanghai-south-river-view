@@ -4,6 +4,14 @@
 
 [打开网站](https://az196560.github.io/shanghai-south-river-view/) · [沿江新盘](https://az196560.github.io/shanghai-south-river-view/#atlas) · [中海·云锦华庭](https://az196560.github.io/shanghai-south-river-view/#site=41)
 
+## 俯视注记
+
+[启元与瑞宁路20弄](https://az196560.github.io/shanghai-south-river-view/#site=29&mode=map) · [前滩南](https://az196560.github.io/shanghai-south-river-view/#south&mode=map) · [徐汇滨江北段](https://az196560.github.io/shanghai-south-river-view/#bank=north&mode=map)
+
+俯视下沿道路方向显示路名，深绿色标注项目。放大后显示楼号和楼高，文字过密时自动避让或隐藏，再放大可查看更多。点楼栋或对应标签选择。图层设置可以关闭地图注记，保留当前选择。「约」为估高，「推」为推定楼号，图斑、示意和模拟编号供定位使用。未核实楼号的周边建筑可能只显示高度。已知的方案标高也可能和竣工实测有差异。
+
+启元 2 号楼在 G03 西侧，1 号楼位于同地块东北侧。两栋均按 21 层、约 78 米模拟。公示图地块高度指标 80 米，未作为实测屋面高度。东邻瑞宁路20弄另建两栋，楼号推定，约 75 米作为遮挡试算值。南侧 G09 分开处理高区与裙房。楼位依据 [设计总图](https://mydesignplus.cn/work_detail.asp?ID=3047)、[公示图转载及楼号标注](https://finance.sina.com.cn/stock/estate/integration/2024-04-01/doc-inaqirfq5974091.shtml)、[西侧地块](https://www.openstreetmap.org/way/1569105264)和[东侧地块](https://www.openstreetmap.org/way/1569105262)配准。详见 [gBlock.js](gBlock.js)。
+
 ## 两岸街坊与地标
 
 [徐汇滨江北段](https://az196560.github.io/shanghai-south-river-view/#bank=north) · [徐汇滨江南段](https://az196560.github.io/shanghai-south-river-view/#bank=westbank) · [前滩](https://az196560.github.io/shanghai-south-river-view/#bank=qiantan) · [后滩](https://az196560.github.io/shanghai-south-river-view/#bank=houtan) · [浦东世博](https://az196560.github.io/shanghai-south-river-view/#bank=expo)
@@ -54,6 +62,7 @@ for test in tests/*.mjs; do node "$test" || exit 1; done
 ## 数据与许可
 
 - 道路、水系、绿地与建筑轮廓基于 [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright)，适用 ODbL。处理后的数据见 [city.json](city.json) 和 [streetBlocks.js](streetBlocks.js)。
+- [mapData.js](mapData.js) 为 © OpenStreetMap contributors，适用 ODbL，来自 [OpenStreetMap France 上海提取数据](https://download.openstreetmap.fr/extracts/asia/china/shanghai-latest.osm.pbf)。将道路名称与 city.json 中的折线沿线采样匹配，保留 518 个路名、3,455 段道路索引以及小区参考点与部分建筑标注。覆盖范围包含项目周边道路，未取得可靠匹配的路段留空。
 - 部分建筑高度来自 Zhu 等的 [GlobalBuildingAtlas](https://github.com/zhu-xlab/GlobalBuildingAtlas)，通过 [Taylor Geospatial](https://source.coop/tge-labs/globalbuildingatlas-lod1) 分发。按地图建筑编号匹配并取整至 0.1 米。见 [heights.json](heights.json)，适用 [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/)，仅供非商业研究。
 - [outlines.js](outlines.js) 补入 929 个来自上述 GlobalBuildingAtlas LoD1 的遥感轮廓与估高，同样适用 CC BY-NC 4.0。源分片为 e120_n35_e125_n30，经过范围裁剪、重叠筛选与简化，记录顺序为高度、平面坐标序列和片区索引，长度单位为分米。
 - [Three.js 使用 MIT 许可](three-license.txt)。其余第三方图纸与资料的权利归各自权利人所有，来源收录于 [项目资料](projects.json)、[户型来源](plans.json) 和 [分户资料](prices.json)。

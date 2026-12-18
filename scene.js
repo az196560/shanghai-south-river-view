@@ -3,7 +3,7 @@ import {landmark} from './landmarks.js'
 import {parks,trails,reserves,lanes} from './sanlin.js'
 import {parcels,streets} from './west.js'
 import * as T from './three.js'
-import {globe,DEG,mix,clamp,vec,rect,eye,unit,lookup,towers,lots,blocks,annex,future} from './model.js?v=20261217b'
+import {globe,DEG,mix,clamp,vec,rect,eye,unit,lookup,towers,lots,blocks,annex,future} from './model.js?v=20261217d'
 let seed=872
 function rnd(){seed=seed*16807%2147483647;return seed/2147483647}
 function paint(sx,sy,draw){
@@ -218,10 +218,33 @@ function water(scene,map){
  return mat
 }
 
+// Floor ribbons and recessed roof crowns follow the stepped G-block plans.
+function gTower(o,glass,trim){
+ const {p,top,c}=o,east=!!o.ruining,f=east?20:21,roof=top-3.3
+ const inset=k=>p.map(a=>mix(a,c,k))
+ const face=inset(.032)
+ face.forEach((a,i)=>{
+  const b=face[(i+1)%face.length],width=Math.hypot(a[0]-b[0],a[1]-b[1])
+  glass.wall(a,b,0,roof,east?'#bdc8cc':'#95b0c2',Math.max(1,Math.round(width/2.35))/8,f/8,.73)
+  if(width>6)for(let j=0;j<=width/3.8;j++)trim.prism(rect(...mix(a,b,j*3.8/width),.2,.24,-34.4),0,roof,'#748084')
+ })
+ for(let i=1;i<=f;i++){
+  const y=roof*i/f
+  trim.edge(p,y-.33,y,east?'#d3d0c8':'#e8d6bf')
+  for(let j=0;j<p.length;j++){
+   const n=(j+1)%p.length
+   trim.quad(p[j],p[n],face[n],face[j],y,y,'#c7bfaf')
+  }
+ }
+ trim.cap(p,roof,'#b9c4c1')
+ trim.prism(inset(.25),roof,top-.28,'#879ba2')
+ trim.prism(inset(.23),top-.28,top,'#d6d4c8')
+}
 function architecture(scene,map){
  let body=new Batch(),trim=new Batch(),city=new Batch(),tops=new Batch(),planned=new Batch(),pTop=new Batch()
  for(let o of map.context.filter(o=>!o.displaced)){
   let {p,top:h}=o,c=h>97?'#abc3d0':['#f0eee4','#f7f7ee','#d0dce3','#e2e9ec','#efe7de'][Math.floor(rnd()*5)]
+  if(o.ruining){gTower(o,city,tops);continue}
   if(landmark(o,tops,city,mix))continue
   if(o.form==='office'){
    c='#96b9c9'
@@ -245,6 +268,7 @@ function architecture(scene,map){
   let {p,base,top,u,v,c,point,d,w,level,f,min}=t,bottom=level(min)
   let expand=(p,l)=>p.map(x=>mix(x,c,-l))
   trim.prism(expand(p,.04),0,base+.24,'#cec7b5')
+  if(t.model?.g03){gTower(t,body,trim);continue}
   if(t.model?.villa&&!t.model.flatRoof){
    const eave=top-Math.min(2.6,d*.23)
    for(let i=0;i<4;i++){

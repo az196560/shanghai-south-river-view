@@ -1,3 +1,4 @@
+import {registerQiyuan} from '../gBlock.js'
 import fs from 'node:fs'
 import assert from 'node:assert/strict'
 // Local observations in two north-up map frames. Never treat a provider's POI as a building centroid.
@@ -57,9 +58,6 @@ center(j,119)
 for(let [i,p] of [[406,303],[454,254]].entries())put(y.models[i],(i+2)+'号楼',west(p),-18,57,16,'卫星图施工轮廓估位，2、3 号楼东西关系未确认')
 y.method='以枫林路及龙华中路附近路口配准，参照百度卫星图北侧两处在建体量与控规边界，东楼按边界向西南收进。暂设西侧为 2 号楼、东侧为 3 号楼。每栋 26 层，每层六段观察，门牌和窗位待核。'
 center(y,132)
-// Vector building centers in the G block, translated to north frame by common junctions.
-for(let [i,p] of [[493,599],[651,490]].entries())put(g.models[i],i?'东楼':'西楼',north(p),-34,40,20,'龙华中路南侧楼座估位，门牌待核')
-g.method='按龙华中路南侧两组地图轮廓和卫星图估位。东西为相对位置，地块线仅覆盖西侧一期。瑞宁路一侧楼栋与启元门牌的对应关系待核。层高暂按 3.7 米。'
-center(g,153)
+registerQiyuan(g)
 if(process.argv.includes('--write'))fs.writeFileSync('./projects.json',JSON.stringify(db))
 else assert.deepEqual(db,JSON.parse(fs.readFileSync('./projects.json')))

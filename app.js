@@ -1,12 +1,14 @@
-import {areas,places,streetBlocks,kinds,zoneIndex,blockAt,bounds,prepare,temporary,evidence,districtRefs,heightNote,outline} from './explore.js'
+import {mapLabels} from './mapLabels.js'
+import {gSources,eastLot} from './gBlock.js'
+import {areas,places,streetBlocks,kinds,zoneIndex,blockAt,bounds,prepare,temporary,evidence,districtRefs,heightNote,outline} from './explore.js?v=20261217d'
 import {southPins,sources as southSources,lanes,trails,reserves} from './sanlin.js'
-import {gestures,panDelta} from './gestures.js?v=20261217c'
+import {gestures,panDelta} from './gestures.js?v=20261217d'
 import {parcels,streets} from './west.js'
-import {future,west,DEG,vec,projects,districtData,position,towardWater,clamp,bearing,lots,blocks,lookup,slot,unit,eye,names,phases,marks,towers,refs,world,scan,stats,hits} from './model.js?v=20261217b'
-import {Scene} from './scene.js?v=20261217c'
+import {future,west,DEG,vec,projects,districtData,position,towardWater,clamp,bearing,lots,blocks,lookup,slot,unit,eye,names,phases,marks,towers,refs,world,scan,stats,hits} from './model.js?v=20261217d'
+import {Scene} from './scene.js?v=20261217d'
 const $=s=>document.getElementById(s),$$=s=>Array.from(document.querySelectorAll(s)),icon=id=>'<svg><use href="#'+id+'"/></svg>',mobile=()=>innerWidth<=760
 const link=(url,s)=>'<a target="_blank" rel="noopener noreferrer" href="'+url+'">'+s+'</a>'
-const get=file=>fetch('./'+file+'.json?v=20261215').then(r=>r.json())
+const get=file=>fetch('./'+file+'.json?v=20261217d').then(r=>r.json())
 let sales={},registry={doors:[],retired:[]}
 let southPart='all'
 let overview=true,chosenZone='全部',nextMode='air'
@@ -137,6 +139,7 @@ function syncMode(){
 }
 function setProjection(flat){
  flatMap=flat;mapYaw=0
+ if(!flat)distance=Math.max(115,distance)
  if(flat&&mobile()&&!overview)compact(true)
  if(mode!=='air'){setMode('air');return}
  syncMode();draw()
@@ -156,6 +159,7 @@ function makeView(w,h){
 }
 function pin(x,y,text,style=''){let el=document.createElement('div');el.className='pin '+style;el.style.left=x+'px';el.style.top=y+'px';let b=document.createElement('b');b.textContent=text;el.append(b);$('markers').append(el)}
 function points(view,i){
+ if(view.ortho)return mapLabels($('markers'),scene,view,q,{mobile:mobile(),plan,scale,labels:$('labels').checked,heights:showHeights,focusBlock,focusPlace})
  let t=lookup(q.key),used=[],{x,y,w,h}=scene.viewport
  let ok=([a,b,vis])=>vis&&a>x+(!mobile()&&!document.body.classList.contains('clean')?$('panel').offsetWidth+81:52)&&a<x+w-44&&b>y+50&&b<y+h-28
  if(view.aerial&&!overview){
@@ -260,7 +264,7 @@ function render(){
 function zoomBy(r,x,y){
  if(mode==='air'){
   const prev=distance
-  distance=clamp(distance/r,115,3650)
+  distance=clamp(distance/r,flatMap?40:115,3650)
   // Anchor a vertical zoom to the world location under the pointer or pinch.
   if(flatMap&&lastLook?.ortho&&x!=null){
    const box=scene.el.getBoundingClientRect(),[l,b]=scene.shift
@@ -276,10 +280,16 @@ function pick(x,y){
  const {pos}=lastLook,cam=scene.camera,screen=scene.el.getBoundingClientRect()
  const point=cam.position.clone().set(2*(x-screen.left)/screen.width-1,1-2*(y-screen.top)/screen.height,.5).unproject(cam)
  let near=Infinity,chosen=null
- const all=overview?[...towers,...map.context]:towers
+ const all=overview||lastLook.ortho?[...towers,...map.context]:towers
  // Parallel rays start at the clicked map position, not at the camera centre.
  if(lastLook.ortho){
-  for(const t of all){
+  // Tags may be moved slightly off the roof to avoid overlaps. They share
+  // canvas gestures, so a drag that starts on a tag still pans the map.
+  for(const el of $$('#markers .building')){
+   const r=el.getBoundingClientRect()
+   if(el.building&&x>=r.left&&x<=r.right&&y>=r.top&&y<=r.bottom){chosen=el.building;break}
+  }
+  if(!chosen)for(const t of all){
    if(t.anchor||plan&&t.displaced||t.form==='hill'||t.top<=(chosen?.top??0))continue
    if(Math.abs(t.c[0]-point.x)>t.r||Math.abs(t.c[1]-point.z)>t.r)continue
    if(hits([point.x,point.z],[1,0],t.p).length%2)chosen=t
@@ -568,6 +578,7 @@ function localMap(t,large=false){
   svg+=polygon(b.polygon,'#f2f0d533','#92aa9c',r*.15)
   if(!large)for(const k of b.keys)svg+=polygon(lookup(k).p,'#c5d3cd')
  }
+ if(a.index===28||t.origin?.ruining)svg+=polygon(eastLot,'#d7e6ef40','#829da6',r*.19)+label(-644,-2741,'瑞宁路20弄',r*2.1)
  if(a.polygon?.length)svg+=polygon(a.polygon,'#fffdf5b3','#a6baaa',r*.23)
  for(const b of projects)for(const o of b.annex||[])if(Math.hypot(o.p[0][0]-cx,o.p[0][1]-cz)<w)svg+=polygon(o.p,'#9ca8b6','#708491',r*.16)
  if(!large&&(a.checked||a.south||a.yunjin||a.sampled))for(let o of towers)if(o.ph!==t.ph&&Math.hypot(o.c[0]-cx,o.c[1]-cz)<w)svg+=polygon(o.p,'#c3d1cb')
@@ -622,7 +633,7 @@ function projectSheet(target){
  const a=target?.keys&&Array.isArray(target.keys)?target:currentSite
  if(a.sampled){
   const t=lookup(a.keys[0]),o=t.origin,b=blockAt(...o.c),ref=evidence[o.ref]
-  dialog('建筑来源与估算方法','<h3>'+esc(a.name)+'</h3>'+localMap(t,true)+'<p>'+esc(a.grade)+' · '+fmt(t.h)+' m · '+(b?b.code+'（路网估界）':'周边底图')+'</p><p>按外轮廓和高度估计立面。垂直方向均分为 '+t.f+' 个参考层，可切换高低和朝向。这里没有实际楼层或住宅室号对应关系。</p>'+(o.id?link('https://www.openstreetmap.org/way/'+o.id,'地图轮廓'):'')+(ref?link(ref[1],ref[0]):'')+(o.remote?link('https://github.com/zhu-xlab/GlobalBuildingAtlas','GlobalBuildingAtlas · 遥感估算'):''))
+  dialog('建筑来源与估算方法','<h3>'+esc(a.name)+'</h3>'+localMap(t,true)+'<p>'+esc(a.grade)+' · '+fmt(t.h)+' m · '+(b?b.code+'（路网估界）':'周边底图')+'</p><p>按外轮廓和高度估计立面。垂直方向均分为 '+t.f+' 个参考层，可切换高低和朝向。这里没有实际楼层或住宅室号对应关系。</p>'+(o.ruining?'<p>按 G 街坊总平面图和相邻用地边界估位。楼号是地图推定，约 75 米为相邻塔楼和影像对照估值。参考层仅用于视线试算。</p>'+gSources.map(([n,url])=>link(url,n)).join(' '):'')+(o.id?link('https://www.openstreetmap.org/way/'+o.id,'地图轮廓'):'')+(ref?link(ref[1],ref[0]):'')+(o.remote?link('https://github.com/zhu-xlab/GlobalBuildingAtlas','GlobalBuildingAtlas · 遥感估算'):''))
   return
  }
  let ts=a.keys.map(lookup),yq=a.yq
@@ -654,7 +665,7 @@ function externalLayout(){
  $('apply').onclick=()=>{$('dialog').close();setMode('win')}
 }
 function ordered(){return [...projects].sort((a,b)=>a.z-b.z||a.x-b.x)}
-function mapHint(){if(flatMap)return mobile()?'单指平移 · 双指缩放或旋转':'正上方俯视 · 拖动平移 · 滚轮缩放 · 右键旋转';if(overview)return mobile()?'单指平移 · 点楼看视野':'拖动平移 · 右键旋转 · 滚轮缩放 · 点击建筑看视野';return mobile()?'单指平移 · 双指缩放或旋转':'拖动平移 · 右键旋转 · 滚轮缩放'}
+function mapHint(){if(flatMap)return mobile()?'放大查看楼号和高度 · “约”表示估高':'滚轮缩放 · 放大查看楼号和高度 · “约”表示估高';if(overview)return mobile()?'单指平移 · 点楼看视野':'拖动平移 · 右键旋转 · 滚轮缩放 · 点击建筑看视野';return mobile()?'单指平移 · 双指缩放或旋转':'拖动平移 · 右键旋转 · 滚轮缩放'}
 function home(){
  category='住宅';focusBlock=focusPlace=null;outline(scene)
  overview=true;nextMode='air';showHeights=false
@@ -853,11 +864,11 @@ function westGuide(){
  let svg='<svg class="westAtlas" viewBox="-1850 -2900 1370 1100" aria-label="西岸街坊与楼栋对照图">'+mapGround(-1165,-2350,1370,1100)
  for(let [id,p] of parcels)svg+=polygon(p,'#b2d6be46','#347767',3)
  for(let p of streets)svg+=linePath(p,10,'white')
- for(let o of map.context)if(o.group)svg+='<a href="https://www.openstreetmap.org/way/'+o.id+'" target="_blank" rel="noopener"><title>'+o.name+' · 估高 '+o.top+' m · 查看地图轮廓</title>'+polygon(o.p,'#8baab7','#617f8b',1.5)+'</a>'
+ for(let o of map.context)if(o.group)svg+='<a href="'+(o.id?'https://www.openstreetmap.org/way/'+o.id:gSources[0][1])+'" target="_blank" rel="noopener"><title>'+o.name+' · 估高 '+o.top+' m · 查看地图轮廓</title>'+polygon(o.p,'#8baab7','#617f8b',1.5)+'</a>'
  for(let o of west)svg+=polygon(o.p,o.top>=100?'#ce873e':'#f2c58c','#b77736',1.5)
  for(let t of towers)if(!t.anchor&&t.c[0]<-450&&t.c[0]>-1930&&t.c[1]<-1730&&t.c[1]>-3000)svg+=polygon(t.p,t.project?.grade==='推演楼位'?'#13766b':'#98b6ae','#46786d',1.7)
  for(let [id,x,y] of [['C',-1320,-2000],['D',-1530,-2172],['E',-1200,-2320],['F',-943,-2470],['G',-700,-2634]])svg+=dot(x,y,33,'#183f40')+label(x,y,id,39,'white')
- svg+=label(-1610,-2550,'西岸誉府',33)+label(-772,-2800,'启元',31)+label(-883,-2110,'黄 浦 江',40,'#f6ffff')+label(-1780,-2825,'N ↑',36)+
+ svg+=label(-1610,-2550,'西岸誉府',33)+label(-792,-2723,'启元',25)+label(-622,-2810,'瑞宁路20弄',21)+label(-883,-2110,'黄 浦 江',40,'#f6ffff')+label(-1780,-2825,'N ↑',36)+
  '<path d="M-1790 -1890h200" stroke="#305855" stroke-width="6"/>'+label(-1690,-1930,'200 m',30)+'</svg>'
  dialog('西岸分区图',svg+'<div class="westKey"><span>用地边界</span><span>地图建筑</span><span>推演住宅</span><span>推演体块</span></div><div class="westActions">'+[['全区',6],['C',7],['D',5],['E',8],['F',9],['G',10]].map(([label,n])=>'<button data-fly="'+n+'">'+label+'</button>').join('')+'</div><h3>西岸誉府 · 同层看向南侧</h3><p>点击蓝灰色图斑可查看公开地图轮廓。选择楼栋和立面位置，对比当前楼层的基底与规划。2、3 号楼东西次序及窗位为推定，角宽随楼位、朝向而变。</p><div class="westActions">'+yf.keys.map((k,i)=>[0,5].map(j=>'<button data-home="'+k+'" data-unit="'+j+'">'+(i+2)+' 号 · '+(j?'东':'西')+'端</button>').join('')).join('')+'</div>'+westText())
  for(let el of $$('#content [data-fly]'))el.onclick=()=>{$('dialog').close();setMode('air');visit(+el.dataset.fly)}
@@ -868,7 +879,7 @@ function westText(){
  link(portal,'上海详细规划一张图')+link('https://www.openstreetmap.org/#map=16/31.1879/121.4590','公开地图 · 西岸')+link('https://ghzyj.sh.gov.cn/nw2268/20220919/8bc6fce150474f008631fcb6970dfa10.html','WS3 地区总图公示')+
  '<h3>总部与西岸誉府</h3><p>xh128A-11a 北侧放置两栋 26 层住宅，南侧模拟 195 米办公楼与 10 层酒店。布局依据地块和公开资料估算，住宅计入两种场景。酒店按 42 米假设。</p>'+
  link('https://www.njcf.ceec.net.cn/art/2024/5/7/art_54675_125.html','中国能建 · 项目高度')+link('https://biz.ghzyj.sh.gov.cn/shtdsc/jy/api/wholeLife/info/0/82985045-f1c2-4e7c-b8ee-9de396aa1b65/0','上海土地市场 · 四至')+
- '<h3>金融城五个街坊</h3><p><b>C　滨江文化</b>　保留西岸漩心等两处图斑，补充文化、配套体块。<br><b>D　核心区</b>　主塔约 290 米，另设 220、180、140 米塔楼及三处裙房。<br><b>E　办公区</b>　按五栋办公楼和商业裙房建模，试算高度为 60 至 170 米。<br><b>F　商办与住宅</b>　使用 12 个地图图斑，含附属建筑。<br><b>G　启元与周边</b>　保留 6 个地图图斑，补入两栋 21 层住宅。</p><p>图斑可能合并塔楼与裙房。F、G 图斑及启元在两种场景均显示。除总部办公和 D 主塔外，新增体块高度均为估算或假设，按 100% 列出。五个街坊均有覆盖，尚未完成全部单体的竣工图核验。</p>'+
+ '<h3>金融城五个街坊</h3><p><b>C　滨江文化</b>　保留西岸漩心等两处图斑，补充文化、配套体块。<br><b>D　核心区</b>　主塔约 290 米，另设 220、180、140 米塔楼及三处裙房。<br><b>E　办公区</b>　按五栋办公楼和商业裙房建模，试算高度为 60 至 170 米。<br><b>F　商办与住宅</b>　使用 12 个地图图斑，含附属建筑。<br><b>G　启元与周边</b>　西侧为启元 2 号楼和 1 号楼，东侧为瑞宁路20弄两栋，南侧分开计算配套高区及裙房。</p><p>图斑可能合并塔楼与裙房。F、G 图斑及启元在两种场景均显示。除总部办公和 D 主塔外，新增体块高度均为估算或假设，按 100% 列出。五个街坊均有覆盖，尚未完成全部单体的竣工图核验。</p>'+
  link('https://ghzyj.sh.gov.cn/nw2268/20240204/1d62083d65d84407ad3ce453a14723bc.html','C 地块公示')+link('https://ghzyj.sh.gov.cn/nw2268/20240131/835a3d5046ba473c966d578336931d01.html','D 街坊调整')+link('https://sghexport.shobserver.com/html/baijiahao/2024/08/17/1404917.html','主塔高度')+link('https://www.sohu.com/a/787314100_120823584','E 地块施工资料')+link('https://ghzyj.sh.gov.cn/nw2268/20240813/8116d98deef749bca175fa811686e89a.html','F 街坊绿地')+link('https://mydesignplus.cn/work_detail.asp?ID=3047','G 街坊设计')
 }
 
@@ -880,6 +891,7 @@ function lotDiagram(a){
   svg+=linePath([[-846,-3094],[-765,-2894],[-735,-2790]],10,'white')
   svg+='<g transform="translate(-777 -2926) rotate(68)">'+label(0,0,'兆丰路',10*k)+'</g><g transform="translate(-974 -2830) rotate(56)">'+label(0,0,'大木桥路',10*k)+'</g>'
  }
+ if(a.index===28)svg+=polygon(eastLot,'#dbe7ef44','#819ca9',k)+label(-642,-2743,'瑞宁路20弄',10*k)
  if(a.polygon)svg+=polygon(a.polygon,'#fff9ec99','#49857c',k*1.3)
  for(let b of projects)for(let o of b.annex||[])if(Math.hypot(o.p[0][0]-x,o.p[0][1]-z)<w)svg+=polygon(o.p,'#8f9fb1')
  for(let b of towers)if(!b.anchor&&b.ph!==a.ph&&Math.hypot(b.c[0]-x,b.c[1]-z)<w)svg+=polygon(b.p,'#c3d1cb')
@@ -890,7 +902,7 @@ function lotDiagram(a){
  const span=h>350?100:50,u=x-w*.46,v=z+h*.44
  svg+=label(x+w*.43,z-h*.425,'N ↑',14*k)+linePath([[u,v],[u+span,v]],k*3,'#294f51')+label(u+span/2,v-11*k,span+' m',11*k)+'</svg>'
  const search=encodeURIComponent('上海 '+a.name.replace('·',' '))
- const info=a.checked?'<div class="registration"><b>百度地图 · 卫星图辅助定位</b><br>按附近道路交点对齐，参考点残差约 '+(a.index===31?'4–6':'1–12')+' 米。该范围只描述路口对齐情况。卫星图未标拍摄日期，楼座和窗位仍有偏差。</div>':''
+ const info=a.index===28?'<div class="registration">按公示图比例尺和地块间通道配准，西侧两栋属于启元，东侧两栋属于瑞宁路20弄。楼号参考转载图标注。</div>':a.checked?'<div class="registration"><b>百度地图 · 卫星图辅助定位</b><br>按附近道路交点对齐，参考点残差约 '+(a.index===31?'4–6':'1–12')+' 米。该范围只描述路口对齐情况。卫星图未标拍摄日期，楼座和窗位仍有偏差。</div>':''
  const bd='https://map.baidu.com/search/'+search
  const ll=[(31.16697-z/110878).toFixed(5),(121.4717+x/95336).toFixed(5)]
  return '<h3>楼位核对 · '+a.keys.length+(a.south||a.yunjin?' 个楼段':' 栋')+'</h3>'+svg+'<small>点绿色楼栋进入鸟瞰。灰蓝为估算配套，灰绿为相邻楼栋。边界和道路仅供定位。</small>'+info+(a.annex||[]).map(o=>'<p class="support">'+esc(o.name)+'　约 '+o.h+' m</p>').join('')+'<div class="refs">'+link(bd,'百度地图')+link('https://uri.amap.com/search?keyword='+search+'&city=上海&callnative=0','高德地图')+link(portal,'上海详细规划一张图')+link('https://www.openstreetmap.org/#map=18/'+ll.join('/'),'街区底图')+'</div>'

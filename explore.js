@@ -1,5 +1,5 @@
 import {areas,places,streetBlocks,evidence,heightNote} from './banks.js'
-import {sampleBuilding,hits} from './model.js?v=20261217b'
+import {sampleBuilding,hits} from './model.js?v=20261217d'
 export {areas,places,streetBlocks,evidence,heightNote}
 export const kinds=['住宅','商业','公园','文体','街坊']
 export const zoneIndex=name=>areas.findIndex(a=>a[0]===name)

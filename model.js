@@ -1,3 +1,4 @@
+import {gContext} from './gBlock.js'
 import {cityLayers,refineSites,greens} from './banks.js'
 import {addYunjin} from './yunjin.js'
 import {sanlin,southContext,channels,parks,southScenario} from './sanlin.js'
@@ -231,6 +232,7 @@ export function world(city,h){
  refine(context,rect)
  southContext(context,rect)
  cityLayers(context,rect)
+ gContext(context)
  context=context.filter(o=>Number.isFinite(o.top)&&o.top>0)
  context.push({name:'前滩中心',top:280,form:"office",ref:5,p:rect(527,1515,56,55,-12),source:4})
  for(let o of [...context,...annex,...towers,...future]){
