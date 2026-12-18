@@ -233,3 +233,9 @@ body.clean #ruler{left:18px}
 .mapTag.selected{background:#92471b;color:white;z-index:1}
 .roofLeader{position:absolute;height:1px;background:#346867;transform-origin:left center}
 @media(max-width:760px){.mapTag.estate{font-size:13px}}
+.roofFind{display:flex;align-items:center;gap:12px;margin-bottom:12px}
+.roofFind input{min-width:0;flex:1;background:#f5f8f6;border:1px solid #d1dfd9;border-radius:9px;padding:10px 12px;font:inherit;color:inherit}
+.roofFind small{white-space:nowrap;font-variant-numeric:tabular-nums}
+#content .buildingGrid button[hidden]{display:none}
+#content .buildingGrid button small{line-height:1.45;overflow-wrap:anywhere}
+@media(max-width:540px){#content .roofFind+.buildingGrid{grid-template-columns:repeat(2,minmax(0,1fr))}.roofFind input{font-size:14px}}

@@ -4,6 +4,14 @@
 
 [打开网站](https://az196560.github.io/shanghai-south-river-view/) · [沿江新盘](https://az196560.github.io/shanghai-south-river-view/#atlas) · [中海·云锦华庭](https://az196560.github.io/shanghai-south-river-view/#site=41)
 
+## 楼栋与门牌
+
+[云锦东方三期](https://az196560.github.io/shanghai-south-river-view/#site=24&mode=map&proof) · [浦江海德](https://az196560.github.io/shanghai-south-river-view/#tower=s4-3&mode=map) · [百汇园三期](https://az196560.github.io/shanghai-south-river-view/#site=25&mode=map&proof)
+
+在项目资料中按楼栋、门牌或「图斑 23」这样的原编号查找。11 个项目的 95 个原轮廓保留了原来的链接，其中 70 个按地图标注、18 个按分布图、3 个按位置推定，4 个仍待核。另将 4 个已有底图轮廓补为可选楼栋。
+
+地图标注可能只覆盖整栋的一部分入口。销售楼号、工程幢号和交付门牌可能不同。户型面积、参考层和视点取自示意图或估算，不能作为房号与价格的关联依据。
+
 ## 俯视注记
 
 [启元与瑞宁路20弄](https://az196560.github.io/shanghai-south-river-view/#site=29&mode=map) · [前滩南](https://az196560.github.io/shanghai-south-river-view/#south&mode=map) · [徐汇滨江北段](https://az196560.github.io/shanghai-south-river-view/#bank=north&mode=map)

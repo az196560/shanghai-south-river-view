@@ -1,6 +1,6 @@
 import {roadIds,estates,addressLabels} from './mapData.js'
 import {places} from './banks.js'
-import {towers,projects,lookup,future} from './model.js?v=20261217d'
+import {towers,projects,lookup,future} from './model.js?v=20261217e'
 
 // Road names follow the same centre lines as the map. Work in metres until
 // the final projection so zoom, rotation and the side panel move all layers together.
@@ -31,6 +31,13 @@ export function buildingText(o,scale=1){
  let name='',h=o.h??o.top,approx=true
  if(o.key){
   name=o.external?(addressLabels[o.osm]||o.id):o.id+'#'
+  if(o.model?.match){
+   name=o.id.split(' · ')[0]
+   if(o.project.index===20)name=o.id.split(' · ')[1]
+   if(o.project.index===4||o.project.index===24)name=o.id.replace('号楼','#').replace(' · ','·')
+   if(o.model.match==='待核')name=o.model.short+'待核'
+   name=name.replace('（推）','·推').replace('?','')
+  }
   approx=!!o.external&&!o.model.approved
   if(o.model?.pair)name=o.model.pair.join('/')+'号'
   if(o.model?.villa&&o.project?.yunjin)name=name.replace('联排','')
@@ -39,7 +46,7 @@ export function buildingText(o,scale=1){
  }else if(o.ruining)name=o.ruining+'号楼·推'
  else if(o.future){name='规划';h*=scale}
  else{
-  name=addressLabels[o.id]||o.name?.match(/(?:[A-Za-z]?\d+号楼|\d+栋|\d+幢|[A-Z]\d+|[A-Z]座)$/)?.[0]||''
+  name=o.mapName||addressLabels[o.id]||o.name?.match(/(?:[A-Za-z]?\d+号楼|\d+栋|\d+幢|[A-Z]\d+|[A-Z]座)$/)?.[0]||''
  }
  return [name,(approx?'约':'')+Number(h.toFixed(1))+'m']
 }

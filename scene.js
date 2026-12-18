@@ -1,9 +1,9 @@
 import {streetBlocks,greens,paths} from './banks.js'
 import {landmark} from './landmarks.js'
 import {parks,trails,reserves,lanes} from './sanlin.js'
-import {parcels,streets} from './west.js'
+import {parcels,streets} from './west.js?v=20261217e'
 import * as T from './three.js'
-import {globe,DEG,mix,clamp,vec,rect,eye,unit,lookup,towers,lots,blocks,annex,future} from './model.js?v=20261217d'
+import {globe,DEG,mix,clamp,vec,rect,eye,unit,lookup,towers,lots,blocks,annex,future} from './model.js?v=20261217e'
 let seed=872
 function rnd(){seed=seed*16807%2147483647;return seed/2147483647}
 function paint(sx,sy,draw){

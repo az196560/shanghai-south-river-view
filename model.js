@@ -3,7 +3,7 @@ import {cityLayers,refineSites,greens} from './banks.js'
 import {addYunjin} from './yunjin.js'
 import {sanlin,southContext,channels,parks,southScenario} from './sanlin.js'
 import {refine} from './houtan.js'
-import {mapped,scheme,geo} from './west.js'
+import {mapped,scheme,geo} from './west.js?v=20261217e'
 export const DEG=Math.PI/180,clamp=(n,a,b)=>Math.max(a,Math.min(b,n)),bearing=a=>(a%360+360)%360,mix=(a,b,t)=>a.map((x,i)=>x+(b[i]-x)*t)
 const offset=(p,x,z)=>p.map(([a,b])=>[a+x,b+z]), metric=(ph,p)=>p.map(([x,z])=>ph===1?[(x-732)/3.054,(z-775)/3.054]:[(x-517)/3.47,(z-265)/3.47])
 export const lots=[null,metric(1,[[313,276],[908,141],[940,170],[1096,584],[1090,630],[1054,655],[448,792],[406,786],[377,752]]),metric(2,[[166,469],[184,414],[215,392],[913,235],[957,237],[1004,277],[1150,684],[1144,731],[1102,767],[310,945],[270,944],[231,911]])],towers=[]
@@ -48,6 +48,7 @@ for (const t of towers) {
 const observations=new Map()
 export const lookup=key=>observations.get(key)||towers.find(t=>t.key===key),names=['','一期','二期'],phases=['','瑞耀名庭','润耀华庭 · 湾屿']
 export function position(t,k){
+ if(t.model?.points)return t.model.points[k]
  if(t.model?.pair)return '叠拼视点'
  if(t.project?.yunjin&&t.model.flat)return k?'东边套':'西边套'
  if(t.model?.villa&&t.types.length===1)return '院墅视点'
@@ -181,7 +182,9 @@ function districtEye(t,q){
  const u=unit(q),custom=t.project.poly||t.project.zt||(t.project.stacks&&!t.sampling)
  const yaw=custom?(q.win===2?toWater:q.win===1?t.yaw:t.project.poly?bearing(t.yaw+180):(t.project.zt&&u.type==='B'||t.project.stacks&&u.type==='A'&&u.area===155)?bearing(t.yaw+(q.k?-90:90)):t.yaw):q.win===0?toWater:q.win===1?t.yaw:bearing(t.yaw+180)
  const dir=vec(yaw)
- const frac=(q.k+clamp((custom&&q.win<2?(q.win===0?u.living:u.bed):.5)+(q.shift||0)/100,.06,.94))/t.types.length
+ // Fractions follow the long axis of a wing. A non-residential corner
+ // can occupy part of it, so a run of homes need not span the full facade.
+ const frac=t.model?.fractions?clamp(t.model.fractions[q.k]+(q.shift||0)/(100*t.types.length),.01,.99):(q.k+clamp((custom&&q.win<2?(q.win===0?u.living:u.bed):.5)+(q.shift||0)/100,.06,.94))/t.types.length
  let p=base
  if(!t.anchor){
   const pos=t.point(frac,-t.d*.5),sx=pos[0]-dir[0]*t.r*3,sz=pos[1]-dir[1]*t.r*3
@@ -228,6 +231,7 @@ export function world(city,h){
  for(let o of context)if(mapped.has(o.id)){
   const [group,name,estimate]=mapped.get(o.id)
   Object.assign(o,{group,name,top:estimate})
+  if(group==='F'||group==='G')o.mapName=name.split(' · ')[1]?.replace('（推）','·推').replace('（待核）','?')
  }
  refine(context,rect)
  southContext(context,rect)
