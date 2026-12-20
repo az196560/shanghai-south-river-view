@@ -264,3 +264,16 @@ body.clean #ruler{left:18px}
 @media(max-width:820px){.tools button{padding:0 6px}}
 @media(max-width:760px){#travelCard{top:64px;right:10px}#home b{max-width:107px}#trafficRows button[data-show]{gap:5px}}
 @media(max-width:410px){#home svg{display:none}.tools button{width:30px;padding:0 4px}}
+#airTraffic{border-right:1px solid var(--rule);border-radius:8px 0 0 8px;gap:9px}
+#airTraffic[aria-pressed=true]{color:var(--accent)}
+#airTraffic[aria-pressed=true] .switch{background:var(--accent)}
+#airTraffic[aria-pressed=true] .switch:after{margin-left:auto}
+.aerialNetwork{opacity:.92;mask-image:linear-gradient(transparent,#000 17%)}
+@media(max-width:760px){
+ #planBox #airTraffic{position:absolute;top:49px;right:0;min-height:38px;gap:7px;padding:0 10px;background:#fffffff7;box-shadow:var(--shadow);border:0;border-radius:11px}
+ #airTraffic .switch{width:25px;height:16px}
+ #airTraffic .switch:after{width:10px;height:10px}
+ #hud:has(#airTraffic:not([hidden])) #layerMenu{margin-top:44px;max-height:calc(100dvh - 168px)}
+ #hud:has(#airTraffic:not([hidden])) + #travelCard{left:10px;right:auto;max-width:calc(100% - 149px);top:59px}
+ #travelDetail{display:block;overflow:hidden;text-overflow:ellipsis;min-width:0}
+}

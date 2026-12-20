@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import {catalog,findStop,nearest,anchor,present,transportMap} from '../transit.js'
+import {catalog,findStop,nearest,anchor,present,transportMap} from '../transit.js?v=20261220a'
 import {rail,stations,bridges,tunnels} from '../transportData.js'
 import {shells,bores,spans} from '../crossings.js'
 
@@ -72,3 +72,32 @@ for(const plan of [false,true]){
  assert.equal(labels.has('济明路跨川杨河桥'),plan)
 }
 console.log('Transport OK',stations.length,'stations,',bridges.length,'bridges,',tunnels.length,'tunnels,',spans.length,'sightline segments')
+
+// In an oblique view, do not join runs across the eye or connect the far ends
+// of a line that turns behind the viewer.
+const {clipDepth,aerialTransit}=await import('../aerial.js')
+const zDepth=(x,z)=>z
+assert.deepEqual(clipDepth([[0,-1],[2,3],[4,-1],[6,3]],zDepth,1,4),
+ [[[1,1],[2,3],[3,1]],[[5,1],[6,3]]])
+assert.deepEqual(clipDepth([[0,-1],[8,7]],zDepth,1,5),[[[2,1],[6,5]]])
+assert.deepEqual(clipDepth([[0,-2],[1,-2]],zDepth,1,5),[])
+assert.deepEqual(clipDepth([[0,2],[1,2]],zDepth,1,5),[[[0,2],[1,2]]])
+const domNode=()=>({children:[],style:{},append(n){this.children.push(n)},prepend(n){this.children.unshift(n)}})
+document.createDocumentFragment=document.createElement=domNode
+const matrix=Array(16).fill(0)
+matrix[10]=-1
+matrix[14]=-6000
+const scene={w:1440,h:850,shift:[240,0],camera:{near:1,far:16000,matrixWorldInverse:{elements:matrix}},
+ project:(x,y,z)=>[840+x/7,425+z/10,true]}
+for(const plan of [true,false]){
+ const target=domNode()
+ aerialTransit(target,scene,{aerial:true},plan,findStop('德州路站'),[],false)
+ const [svg,...tags]=target.children[0].children
+ assert(svg.innerHTML.includes('stroke-dasharray="9 5"'))
+ assert.equal(svg.innerHTML.includes('stroke-dasharray="7 5"'),plan)
+ assert(!/NaN|Infinity|true|false/.test(svg.innerHTML))
+ assert(tags.length&&tags.every(el=>el.building.kind!=='桥梁'))
+ assert.equal(tags.some(el=>el.building===findStop('德州路站')),plan)
+ assert.equal(tags.some(el=>el.className.includes('buildingLine')),plan)
+}
+console.log('Aerial transport overlay and depth clipping OK')

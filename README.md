@@ -6,6 +6,8 @@
 
 ## 地铁与桥隧
 
+[鸟瞰交通图层](https://az196560.github.io/shanghai-south-river-view/#airTraffic) · 鸟瞰右上角「地铁与隧道」默认关闭。开启后将车站、轨交线和道路隧道投影至地面，点站名或隧道名可查看资料。此图层用于查看位置关系，线路可透过楼体显示，不参与窗景遮挡。俯视图层独立设置。已建桥梁始终保留，在建桥梁只随「叠加规划」切换。
+
 [交通目录](https://az196560.github.io/shanghai-south-river-view/#transport) · [德州路站](https://az196560.github.io/shanghai-south-river-view/#transport=德州路站&mode=map) · [济明路跨川杨河桥](https://az196560.github.io/shanghai-south-river-view/#transport=jiming&mode=map) · [龙水南路隧道](https://az196560.github.io/shanghai-south-river-view/#transport=longshui&mode=map) · [卢浦大桥](https://az196560.github.io/shanghai-south-river-view/#transport=lupu&mode=air) · [徐浦大桥](https://az196560.github.io/shanghai-south-river-view/#transport=xupu&mode=air)
 
 - 点击顶部列车图标，按站名、线路、桥隧或施工状态筛选。项目资料页按项目中心列出最近的运营站位和施工站位。距离为直线估算，未按出入口或步行路网计算。

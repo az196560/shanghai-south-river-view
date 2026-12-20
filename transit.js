@@ -46,13 +46,13 @@ export function nearest(x,z,filter=()=>true){
 const dist=d=>d>=1000?(d/1000).toFixed(2)+' km':Math.round(d)+' m'
 const label=o=>o.lines?[...o.lines.map(num),...o.works.map(([n])=>num(n)+'在建')].join(' · '):o.work?'在建':'已通行'
 const chips=o=>o.lines?[...o.lines.map(n=>'<i style="--tone:'+tones[n]+'">'+(n==='市域'?num(n):n)+'</i>'),...o.works.map(([n])=>'<i class="buildingLine">'+n+' 在建</i>')].join(''):'<i class="'+(o.work?'buildingLine':'openRoad')+'">'+label(o)+'</i>'
-export function transportMap(target,stamp,screen,view,plan,focus,showRail){
+export function transportMap(target,stamp,screen,view,plan,focus,showRail,air=null){
  const k=view.mpp,svg=document.createElementNS('http://www.w3.org/2000/svg','svg')
- svg.setAttribute('class','network')
- const coords=p=>p.map(a=>screen(...a).map(v=>Math.round(v*10)/10).join(',')).join(' ')
+ svg.setAttribute('class',air?'network aerialNetwork':'network')
+ const coords=p=>p.map(a=>screen(...a).slice(0,2).map(v=>Math.round(v*10)/10).join(',')).join(' ')
  const parts=[]
  function draw(p,color,w,dash=''){
-  parts.push('<polyline points="'+coords(p)+'" stroke="'+color+'" stroke-width="'+w+'" '+(dash?'stroke-dasharray="'+dash+'"':'')+'/>')
+  for(const run of air?air.projectPath(p):[p])parts.push('<polyline points="'+coords(run)+'" stroke="'+color+'" stroke-width="'+w+'" '+(dash?'stroke-dasharray="'+dash+'"':'')+'/>')
  }
  if(showRail)for(const [n,paths]of Object.entries(rail)){
   const planned=n==='19'||n==='23'
@@ -69,6 +69,7 @@ export function transportMap(target,stamp,screen,view,plan,focus,showRail){
   if(o.work&&!plan)continue
   if(o.paths){
    const tube=o.kind==='隧道'
+   if(air&&!tube)continue
    if(tube||o===focus||o.work)for(const path of o.paths){
     const color=o.work?'#ad5109':'#405575'
     draw(path,'#fffefaac',o===focus?7:4)
@@ -80,9 +81,10 @@ export function transportMap(target,stamp,screen,view,plan,focus,showRail){
    const list=dots(o).filter(v=>plan||!v.work)
    if(!list.length)continue
    for(const v of list){
-    const [x,y]=screen(v.x,v.z)
+    const [x,y,visible]=screen(v.x,v.z)
     const color=v.work?'#bc5e11':'#224b9a'
     if(v!==list[0])draw([[list[0].x,list[0].z],[v.x,v.z]],'#627078',1.5,'2 3')
+    if(visible===false)continue
     parts.push('<circle cx="'+x+'" cy="'+y+'" r="'+(o===focus?6:4.3)+'" fill="'+(v.work?'#ffdfb0':'white')+'" stroke="'+color+'" stroke-width="2.6"/>')
    }
    const v=list.find(v=>v.work)??list[0]
@@ -92,8 +94,11 @@ export function transportMap(target,stamp,screen,view,plan,focus,showRail){
   }
  }
  svg.innerHTML=parts.join('');target.append(svg)
+ if(air)labels.sort((a,b)=>Number(b.o===focus)-Number(a.o===focus)||air.priority(a.v)-air.priority(b.v))
  for(const {o,v,text,cls}of labels){
-  const [x,y]=screen(v.x,v.z),w=[...text].reduce((a,c)=>a+(c.charCodeAt(0)>255?12:7),17)
+  const [x,y,visible]=screen(v.x,v.z)
+  if(visible===false)continue
+  const w=[...text].reduce((a,c)=>a+(c.charCodeAt(0)>255?12:7),17)
   const kind='transport '+cls+(v.work?' buildingLine':'')+(o===focus?' focused':'')
   for(const [dx,dy] of [[0,-21],[0,21],[w/2+10,0],[-w/2-10,0]])if(stamp(kind,text,x+dx,y+dy,w,22,0,'',o))break
  }

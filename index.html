@@ -2,7 +2,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#f6f9f7">
 <title>上海滨江南段-视野模拟</title>
 <meta name="description" content="在上海黄浦江两岸，按板块、项目、楼栋与楼层比较窗景、历史价格和规划遮挡。">
-<link rel="stylesheet" href="./style.css?v=20261217f">
+<link rel="stylesheet" href="./style.css?v=20261220a">
 </head><body class="overview">
 <svg width="0" height="0" style="position:absolute" xmlns="http://www.w3.org/2000/svg"><defs>
 <symbol id="logo" viewBox="0 0 38 38"><g stroke="currentColor" stroke-width="2.5" stroke-linecap="round" fill="none"><path d="M6 23V10l8-4v14m5-2V4l7 4v10m5-2V12"/><path d="M3 29Q11 21 19 24T35 19M5 34Q11 28 19 30T33 26"/></g></symbol>
@@ -31,12 +31,12 @@
  <div id="markers"></div>
  <div id="splitter" hidden><span>周边基底</span><span>叠加规划</span></div>
  <div id="hud">
-  <div id="planBox"><button id="plan" aria-pressed="true"><svg><use href="#layers"/></svg><span>叠加规划</span><i class="switch"></i></button><button id="layersBtn" title="图层和情景设置"><svg><use href="#gear"/></svg></button></div>
+  <div id="planBox"><button id="airTraffic" aria-pressed="false" title="鸟瞰显示地铁站、轨交线路和道路隧道">地铁与隧道<i class="switch"></i></button><button id="plan" aria-pressed="true"><svg><use href="#layers"/></svg><span>叠加规划</span><i class="switch"></i></button><button id="layersBtn" title="图层和情景设置"><svg><use href="#gear"/></svg></button></div>
   <div id="layerMenu" class="paper" hidden>
    <strong>图层与情景</strong><small>俯视放大后显示楼号和高度。「约」为估高，「推」为推定楼号。图斑与模拟编号仅供定位。</small><label><input id="labels" type="checkbox" checked>道路、楼盘与地标注记</label>
-   <label><input id="showTraffic" type="checkbox" checked>地铁站与桥隧</label>
+   <label><input id="showTraffic" type="checkbox" checked>俯视显示地铁站与桥隧</label>
    <label><input id="showLines" type="checkbox">俯视显示轨交线路</label>
-   <small>蓝圈为运营站，橙圈为在建站。隧道用虚线标示。关闭叠加规划可隐藏在建部分。</small>
+   <small>鸟瞰用「地铁与隧道」独立控制。蓝圈为运营站，橙圈为在建站。隧道用虚线标示。关闭叠加规划可隐藏在建部分。</small>
    <div class="line"><span>推演高度</span><b id="percent">100%</b></div>
    <input type="range" min="25" max="100" step="5" value="100" id="scale" aria-label="推演方案的高度比例">
    <small id="scenario"></small><small><em></em>砂金色为推演体块，位置和轮廓为估算。高度比例作用于两岸塔楼。<button id="westInfo">西岸规划依据与视角 ↗</button></small>
@@ -79,5 +79,5 @@
  </div>
 </aside>
 <dialog id="dialog"><div class="line dialogTop"><h2 id="dialogTitle"></h2><button id="dismiss" title="关闭"><svg><use href="#close"/></svg></button></div><div id="content"></div></dialog>
-<script type="module" src="./app.js?v=20261217f"></script>
+<script type="module" src="./app.js?v=20261220a"></script>
 </body></html>

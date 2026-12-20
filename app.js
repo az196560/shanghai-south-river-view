@@ -1,5 +1,6 @@
-import {transportPanel,findStop,nearest,anchor as transitPoint,present as transitVisible} from './transit.js'
-import {mapLabels} from './mapLabels.js?v=20261217f'
+import {aerialTransit} from './aerial.js?v=20261220a'
+import {transportPanel,findStop,nearest,anchor as transitPoint,present as transitVisible} from './transit.js?v=20261220a'
+import {mapLabels} from './mapLabels.js?v=20261220a'
 import {gSources,eastLot} from './gBlock.js'
 import {areas,places,streetBlocks,kinds,zoneIndex,blockAt,bounds,prepare,temporary,evidence,districtRefs,heightNote,outline} from './explore.js?v=20261217f'
 import {southPins,sources as southSources,lanes,trails,reserves} from './sanlin.js'
@@ -16,7 +17,7 @@ let overview=true,chosenZone='全部',nextMode='air'
 let q={key:'',k:0,f:18,eye:1.6,shift:0,win:0,layout:'',flip:false}
 let showHeights=false,filter='',region='全部',band='全部',currentSite,selectedYear='全部'
 let map,urls,scene,frame=0,mode='air',plan=true,scale=1,rays=[],lastKey='',lastLook
-let flatMap=false,mapYaw=0,travel=null
+let airTraffic=false,flatMap=false,mapYaw=0,travel=null
 function transitInfo(selected=null){
  const t=lookup(q.key),center=overview?[ax,az]:t.c
  transportPanel({dialog,move:gotoTraffic,center,from:overview?'地图中心':esc(t.project?.name||names[t.ph])+' '+esc(keyName(t)),selected})
@@ -26,6 +27,7 @@ function gotoTraffic(o,flat){
  if(mode!=='air')setMode('air')
  $('showTraffic').checked=true
  if(o.lines)$('showLines').checked=true
+ if(!flat&&o.kind!=='桥梁')airTraffic=true
  if(o.work||o.works?.length)plan=true
  travel=o;showHeights=false;mapYaw=0;flatMap=flat
  const large=o.shape==='arch'||o.shape==='stay',tube=o.kind==='隧道'
@@ -157,6 +159,8 @@ function reset(){
 }
 function syncMode(){
  const selected=mode==='air'&&flatMap?'map':mode
+ show('airTraffic',selected==='air')
+ $('airTraffic').setAttribute('aria-pressed',airTraffic)
  $$('#mode button').forEach(el=>{
   const on=selected===el.dataset.mode
   el.classList.toggle('on',on);el.setAttribute('aria-pressed',on)
@@ -187,16 +191,23 @@ function pin(x,y,text,style=''){let el=document.createElement('div');el.classNam
 function points(view,i){
  if(view.ortho)return mapLabels($('markers'),scene,view,q,{mobile:mobile(),plan,scale,labels:$('labels').checked,heights:showHeights,focusBlock,focusPlace,traffic:$('showTraffic').checked,lines:$('showLines').checked,travel})
  let t=lookup(q.key),used=[],{x,y,w,h}=scene.viewport
- let ok=([a,b,vis])=>vis&&a>x+(!mobile()&&!document.body.classList.contains('clean')?$('panel').offsetWidth+81:52)&&a<x+w-44&&b>y+50&&b<y+h-28
+ const small=mobile(),hud=view.aerial&&!document.body.classList.contains('clean')
+ const underControls=(a,b)=>hud&&a>w-(small?204:410)&&b<(small?156:131)
+ let ok=([a,b,vis])=>vis&&!underControls(a,b)&&a>x+(!mobile()&&!document.body.classList.contains('clean')?$('panel').offsetWidth+81:52)&&a<x+w-44&&b>y+50&&b<y+h-28
  if(view.aerial&&!overview){
   let center=t.anchor?(q.manual||t.c):t.c
   let pos=scene.project(center[0],t.anchor?eye(q).y+3:t.top+2,center[1])
   if(ok(pos)){pin(pos[0],pos[1],(t.external?(t.anchor?'观察点':t.id):t.doors[q.k]?t.doors[q.k]+' 号':t.id+'#')+' · '+(showHeights&&!t.anchor?fmt(t.h)+' m':q.f+'F'),'sel');used.push([...pos.slice(0,2),124,49])}
  }
- if(view.aerial&&travel&&$('showTraffic').checked&&transitVisible(travel,plan)){
+ if(view.aerial&&travel?.kind==='桥梁'&&transitVisible(travel,plan)){
   const [tx,tz]=transitPoint(travel,plan)
   const [px,py,vis]=scene.project(tx,(travel.h||0)+6,tz)
   if(vis){pin(px,py,travel.name,'sel');used.push([px,py,129,42])}
+ }
+ if(view.aerial&&airTraffic){
+  aerialTransit($('markers'),scene,view,plan,travel,used,mobile())
+  // Keep ordinary place names clear of the compass and zoom controls.
+  used.push([w-28,h-scene.shift[1]-145,94,151])
  }
  bankLabels(view,used,ok,t)
  if(view.aerial&&$('labels').checked&&Math.abs(ax)<2300&&az>1750&&!showHeights){
@@ -271,7 +282,7 @@ function render(){
   scene.render(0,0,W,H,{...view,shift:[left,bottom]},q,plan,scale)
   points(view,0)
  }
- const card=travel&&view.aerial&&$('showTraffic').checked&&transitVisible(travel,plan)
+ const card=travel&&view.aerial&&transitVisible(travel,plan)&&(view.ortho?$('showTraffic').checked:airTraffic||travel.kind==='桥梁')
  show('travelCard',!!card)
  if(card)set('travelDetail',travel.name+(plan&&(travel.work||travel.works?.length)?travel.lines?.length?' · 换乘在建':' · 在建':'')+'  ›')
  lastLook=view
@@ -315,14 +326,14 @@ function pick(x,y){
  const point=cam.position.clone().set(2*(x-screen.left)/screen.width-1,1-2*(y-screen.top)/screen.height,.5).unproject(cam)
  let near=Infinity,chosen=null
  const all=overview||lastLook.ortho?[...towers,...map.context]:towers
+ for(const el of $$('#markers .transport')){
+  const r=el.getBoundingClientRect()
+  if(x>=r.left&&x<=r.right&&y>=r.top&&y<=r.bottom){transitInfo(el.building);return}
+ }
  // Parallel rays start at the clicked map position, not at the camera centre.
  if(lastLook.ortho){
   // Tags may be moved slightly off the roof to avoid overlaps. They share
   // canvas gestures, so a drag that starts on a tag still pans the map.
-  for(const el of $$('#markers .transport')){
-   const r=el.getBoundingClientRect()
-   if(x>=r.left&&x<=r.right&&y>=r.top&&y<=r.bottom){transitInfo(el.building);return}
-  }
   for(const el of $$('#markers .building')){
    const r=el.getBoundingClientRect()
    if(el.building&&x>=r.left&&x<=r.right&&y>=r.top&&y<=r.bottom){chosen=el.building;break}
@@ -417,6 +428,7 @@ function events(){
  $('reset').onclick=()=>{mapYaw=0;reset()}
  $('zoomin').onclick=()=>zoomBy(1.25);$('zoomout').onclick=()=>zoomBy(.8)
  $('compass').onclick=()=>{if(mode==='air'&&flatMap)mapYaw=0;else yaw=0;draw()}
+ $('airTraffic').onclick=()=>{airTraffic=!airTraffic;syncMode();draw()}
  $('plan').onclick=()=>{plan=!plan;refresh()}
  $('layersBtn').onclick=()=>show('layerMenu',$('layerMenu').hidden)
  $('labels').onchange=draw
@@ -457,6 +469,7 @@ async function start(){
  q.key=ordered()[0].keys[0];events()
  function readHash(){
   const params=new URLSearchParams(location.hash.slice(1)),id=params.get('tower')
+  if(params.has('airTraffic')){airTraffic=true;flatMap=false}
   let t=lookup(id)
   if(!t&&params.has('site')){let a=projects[Number(params.get('site'))-1];if(a)t=lookup(a.keys.find(k=>lookup(k).id==='31-02·3西')||a.keys[a.defaultTower??0])}
   if(params.get('mode')==='map'){flatMap=true;mapYaw=0}
