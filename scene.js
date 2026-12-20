@@ -1,9 +1,10 @@
+import {shells} from './crossings.js'
 import {streetBlocks,greens,paths} from './banks.js'
 import {landmark} from './landmarks.js'
 import {parks,trails,reserves,lanes} from './sanlin.js'
-import {parcels,streets} from './west.js?v=20261217e'
+import {parcels,streets} from './west.js?v=20261217f'
 import * as T from './three.js'
-import {globe,DEG,mix,clamp,vec,rect,eye,unit,lookup,towers,lots,blocks,annex,future} from './model.js?v=20261217e'
+import {globe,DEG,mix,clamp,vec,rect,eye,unit,lookup,towers,lots,blocks,annex,future} from './model.js?v=20261217f'
 let seed=872
 function rnd(){seed=seed*16807%2147483647;return seed/2147483647}
 function paint(sx,sy,draw){
@@ -381,6 +382,17 @@ export class Scene{
   scene.add(this.westPlane)
   this.southPlane=new T.Mesh(new T.PlaneGeometry(3200,3200),new T.MeshBasicMaterial({map:texture(ground(map,3200,2048,false,1,-60,3020))}))
   this.southPlane.rotation.x=-Math.PI/2;this.southPlane.position.set(-60,0,3020);scene.add(this.southPlane)
+  // Identical quadrilaterals feed the GPU and the depth-buffer fallback.
+  for(const work of [false,true]){
+   const batch=new Batch()
+   for(const part of shells)if(part.work===work)for(const [hex,pts]of part.faces){
+    const i=batch.v.length/3,color=new T.Color(hex)
+    for(const [x,y,z]of pts)batch.add(x,y,z,0,0,color)
+    batch.i.push(i,i+1,i+2,i,i+2,i+3)
+   }
+   const mesh=batch.draw(scene)
+   if(work)this.newCrossings=mesh
+  }
   this.water=water(scene,map);this.plans=architecture(scene,map);vegetation(scene)
   let existing=new Batch()
   for(let o of map.context.filter(o=>o.displaced))existing.prism(o.p,0,o.top,'#c6c9c5')
@@ -437,6 +449,7 @@ export class Scene{
   if(!this.ren){
    soft(this,view,q,plan,scale);return}
   this.scene.fog.density=view.aerial?0:.00056
+  this.newCrossings.visible=plan
   this.water.uniforms.aerial.value=view.aerial
   this.water.uniforms.vertical.value=!!view.ortho
   if(view.ortho&&!this.edges)this.edges=[
@@ -600,6 +613,15 @@ function soft(s,view,q,plan,scale){
     if(u*u+v*v>1||iz<zbuf[y*W+x])continue
     buf[y*W+x]=blend(tone(rgb(248,189,113),.82-.14*v+.22*Math.sqrt(1-u*u-v*v)),fog,view.aerial?0:clamp(.00035/iz,0,1))
    }
+  }
+ }
+ for(const part of shells){
+  if(part.work&&!plan)continue
+  part.colors??=part.faces.map(([hex])=>rgb(parseInt(hex.slice(1,3),16),parseInt(hex.slice(3,5),16),parseInt(hex.slice(5),16)))
+  for(const [j,[,pts]]of part.faces.entries()){
+   const poly=pts.map(([x,h,z])=>cam([x,z],h))
+   if(poly.every(p=>p[2]<.14))continue
+   face(poly,view.aerial?part.colors[j]:blend(part.colors[j],fog,clamp(poly[0][2]*.00035,0,1)))
   }
  }
  ctx.putImageData(img,Math.round(X),Math.round(Y))

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
-import {districtData,world,lookup,hits,towers} from '../model.js?v=20261217e'
-import {mapLabels,buildingText} from '../mapLabels.js?v=20261217e'
+import {districtData,world,lookup,hits,towers} from '../model.js?v=20261217f'
+import {mapLabels,buildingText} from '../mapLabels.js?v=20261217f'
 import {eastLot} from '../gBlock.js'
 import {roadIds} from '../mapData.js'
 const [a,b,c]=['projects','city','heights'].map(k=>JSON.parse(fs.readFileSync(k+'.json')))

@@ -4,6 +4,17 @@
 
 [打开网站](https://az196560.github.io/shanghai-south-river-view/) · [沿江新盘](https://az196560.github.io/shanghai-south-river-view/#atlas) · [中海·云锦华庭](https://az196560.github.io/shanghai-south-river-view/#site=41)
 
+## 地铁与桥隧
+
+[交通目录](https://az196560.github.io/shanghai-south-river-view/#transport) · [德州路站](https://az196560.github.io/shanghai-south-river-view/#transport=德州路站&mode=map) · [济明路跨川杨河桥](https://az196560.github.io/shanghai-south-river-view/#transport=jiming&mode=map) · [龙水南路隧道](https://az196560.github.io/shanghai-south-river-view/#transport=longshui&mode=map) · [卢浦大桥](https://az196560.github.io/shanghai-south-river-view/#transport=lupu&mode=air) · [徐浦大桥](https://az196560.github.io/shanghai-south-river-view/#transport=xupu&mode=air)
+
+- 点击顶部列车图标，按站名、线路、桥隧或施工状态筛选。项目资料页按项目中心列出最近的运营站位和施工站位。距离为直线估算，未按出入口或步行路网计算。
+- 本图范围共 51 个站名，其中 44 个已有运营线路（含市域机场联络线），14 个涉及 19 或 23 号线施工，其中 7 个为已有站新增换乘。华泾路两条在建线合并计一次。车站沿用工程名，橙色表示在建，关闭「叠加规划」隐藏施工站位和在建桥隧。仅有规划公示的远期站点不计入。
+- 施工依据区分车站主体、土建预留、工作井和前期市政工程。凌兆新村站仅见市政配套施工记录。各站资料页列出依据，包括非官方进度记录。可对照[东方体育中心站围护施工](https://www.shanghai.gov.cn/nw15343/20260120/ea5299cdb63b4abfb21ef35ebca2d2fe.html)与[23 号线初步设计](https://www.shanghai.gov.cn/gwk/search/content/2d9b25a3bed24964a3739c117926ed58)。
+- 17 座桥梁或桥段、5 处越江道路隧道。桥面和桥墩计入窗景遮挡，斜拉索、拱肋仅作视觉展示。隧道用洞口、俯视线位和纵断面示意。桥高、引道、坡度、埋深、分岔和洞口均为近似值，未按施工图复原。部分小桥以道路及方位命名。
+- [东育路新建工程](https://www.jfdaily.com/wx/detail.do?id=1099807)与[济明路沿线施工](https://m.thepaper.cn/newsDetail_forward_32521874)对应同一跨川杨河走廊。[龙水南路隧道北线](https://jtw.sh.gov.cn/xydt/20240415/57a060eb9ca44cd08bbffc4c625587cf.html)与[南线](https://jtw.sh.gov.cn/xydt/20230703/2427d6b9192a4c1f912fc5137a38c1c5.html)在浦东分接海阳西路及高青西路。盾构贯通与道路通车分开判断。
+- 交通几何以 [Geofabrik 上海摘录](https://download.geofabrik.de/asia/china/shanghai.html)（2026-12-17，© [OpenStreetMap 贡献者](https://www.openstreetmap.org/copyright)，ODbL）为基础，按本地米制坐标简化并辅以工程示意线。
+
 ## 楼栋与门牌
 
 [云锦东方三期](https://az196560.github.io/shanghai-south-river-view/#site=24&mode=map&proof) · [浦江海德](https://az196560.github.io/shanghai-south-river-view/#tower=s4-3&mode=map) · [百汇园三期](https://az196560.github.io/shanghai-south-river-view/#site=25&mode=map&proof)

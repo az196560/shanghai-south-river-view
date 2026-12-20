@@ -1,9 +1,10 @@
+import {spans} from './crossings.js'
 import {gContext} from './gBlock.js'
 import {cityLayers,refineSites,greens} from './banks.js'
 import {addYunjin} from './yunjin.js'
 import {sanlin,southContext,channels,parks,southScenario} from './sanlin.js'
 import {refine} from './houtan.js'
-import {mapped,scheme,geo} from './west.js?v=20261217e'
+import {mapped,scheme,geo} from './west.js?v=20261217f'
 export const DEG=Math.PI/180,clamp=(n,a,b)=>Math.max(a,Math.min(b,n)),bearing=a=>(a%360+360)%360,mix=(a,b,t)=>a.map((x,i)=>x+(b[i]-x)*t)
 const offset=(p,x,z)=>p.map(([a,b])=>[a+x,b+z]), metric=(ph,p)=>p.map(([x,z])=>ph===1?[(x-732)/3.054,(z-775)/3.054]:[(x-517)/3.47,(z-265)/3.47])
 export const lots=[null,metric(1,[[313,276],[908,141],[940,170],[1096,584],[1090,630],[1054,655],[448,792],[406,786],[377,752]]),metric(2,[[166,469],[184,414],[215,392],[913,235],[957,237],[1004,277],[1150,684],[1144,731],[1102,767],[310,945],[270,944],[231,911]])],towers=[]
@@ -255,7 +256,7 @@ export function scan(map,q,plan,scale=1){
  if(!nearby){
   if(map.cache.size>30)map.cache.clear()
   // Keep every possible blocker before the far waterline, relative to the selected project.
-  nearby=map.near.filter(o=>(o.c[0]-v.p[0])**2+(o.c[1]-v.p[1])**2<(2770+o.r)**2)
+  nearby=map.near.concat(spans).filter(o=>(o.c[0]-v.p[0])**2+(o.c[1]-v.p[1])**2<(2770+o.r)**2)
   map.cache.set(cacheKey,nearby)
  }
  const all=plan?nearby.filter(o=>!o.displaced).concat(future):nearby,obs=all.map(o=>({o,dx:o.c[0]-v.p[0],dz:o.c[1]-v.p[1]}))
@@ -264,14 +265,38 @@ export function scan(map,q,plan,scale=1){
   let dir=vec(ang+.5),water=hits(v.p,dir,map.river),end=0
   for(let i=1;i<water.length;i+=2)if(water[i-1]<2600)end=Math.max(end,Math.min(water[i],2600))
   let first=null,firstD=Infinity,bar=-Infinity,blocker=null
+  const gaps=[]
   for(const {o,dx,dz} of obs){
    if(dx*dir[0]+dz*dir[1]<-o.r||Math.abs(dx*dir[1]-dz*dir[0])>o.r)continue
-   let d=hits(v.p,dir,o.p)[0];if(!d)continue
+   if(o.work&&!plan)continue
+   const intersections=hits(v.p,dir,o.p)
+   const d=intersections[0];if(!d)continue
+   if(o.base>0&&o.work!==undefined){
+    // A suspended deck blocks only the band between its soffit and surface.
+    const far=intersections.at(-1)
+    const lo=o.base-v.y,hi=o.top-v.y
+    if(d<end)gaps.push([Math.min(lo/d,lo/far),Math.max(hi/d,hi/far),o])
+    if(d<firstD&&lo<=0&&hi>=0){first=o;firstD=d}
+    continue
+   }
    let top=o.top*(o.future?scale:1)
    if(d<firstD&&top>=v.y){firstD=d;first=o}
    if(d<end&&(top-v.y)/d>bar){bar=(top-v.y)/d;blocker=o}
   }
-  result.push({end,visible:!!end&&bar<(-v.y-.12)/end,first,firstD,blocker})
+  let visible=!!end&&bar<(-v.y-.12)/end
+  if(visible&&gaps.length){
+   gaps.sort((a,b)=>a[0]-b[0])
+   visible=false
+   for(let j=1;j<water.length;j+=2){
+    let low=Math.max(bar,(-v.y-.12)/water[j-1]),high=(-v.y-.12)/Math.min(end,water[j])
+    for(const [lo,hi,o]of gaps){
+     if(lo>low)break
+     if(hi>low){low=hi;blocker=o}
+    }
+    if(low<high){visible=true;break}
+   }
+  }
+  result.push({end,visible,first,firstD,blocker})
  }
  return result
 }

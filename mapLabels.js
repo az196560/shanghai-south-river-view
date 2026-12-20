@@ -1,6 +1,7 @@
+import {transportMap} from './transit.js'
 import {roadIds,estates,addressLabels} from './mapData.js'
 import {places} from './banks.js'
-import {towers,projects,lookup,future} from './model.js?v=20261217e'
+import {towers,projects,lookup,future} from './model.js?v=20261217f'
 
 // Road names follow the same centre lines as the map. Work in metres until
 // the final projection so zoom, rotation and the side panel move all layers together.
@@ -50,7 +51,7 @@ export function buildingText(o,scale=1){
  }
  return [name,(approx?'约':'')+Number(h.toFixed(1))+'m']
 }
-export function mapLabels(target,scene,view,q,{mobile,plan,scale,labels,heights,focusBlock,focusPlace}){
+export function mapLabels(target,scene,view,q,{mobile,plan,scale,labels,heights,focusBlock,focusPlace,traffic,lines,travel}){
  const {map,shift:[l,b],w,h}=scene,{mpp:k,pos:[cx,,cz],yaw}=view
  prepare(map)
  const x0=(w+l)/2,y0=(h-b)/2,R=Math.hypot(w-l,h-b)*k/2+80
@@ -61,6 +62,7 @@ export function mapLabels(target,scene,view,q,{mobile,plan,scale,labels,heights,
  const active=view.overview?null:lookup(q.key)
  const pad=mobile?6:12,top=mobile?55:10,end=h-b-(mobile?30:40)
  const blocked=(x,y,u,v)=>x-u<l+pad||x+u>w-pad||y-v<top||y+v>end||
+  traffic&&travel&&x+u>w-(mobile?238:310)&&y-v<(mobile?106:126)||
   x+u>w-(mobile?148:192)&&y-v<(mobile?54:82)||x+u>w-(mobile?56:76)&&y+v>h-b-(mobile?260:320)||mobile&&x-u<105&&y-v<88||
   used.some(([a,b,i,j])=>Math.abs(x-a)<u+i+4&&Math.abs(y-b)<v+j+3)
  function stamp(cls,text,x,y,width,height,angle=0,sub='',o=null){
@@ -96,6 +98,7 @@ export function mapLabels(target,scene,view,q,{mobile,plan,scale,labels,heights,
   }
  }
  if(active&&!active.anchor)building(active.origin||active,true)
+ if(traffic)transportMap(fragment,stamp,screen,view,plan,travel,lines)
  if(!labels&&!heights){target.append(fragment);return}
  if(focusBlock&&view.overview)stamp('estate selected',focusBlock.code,...screen(focusBlock.x,focusBlock.z),86,24)
  if(focusPlace&&view.overview)stamp('point',focusPlace[2],...screen(focusPlace[3],focusPlace[4]),focusPlace[2].length*14+14,24)

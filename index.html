@@ -2,7 +2,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#f6f9f7">
 <title>上海滨江南段-视野模拟</title>
 <meta name="description" content="在上海黄浦江两岸，按板块、项目、楼栋与楼层比较窗景、历史价格和规划遮挡。">
-<link rel="stylesheet" href="./style.css?v=20261217e">
+<link rel="stylesheet" href="./style.css?v=20261217f">
 </head><body class="overview">
 <svg width="0" height="0" style="position:absolute" xmlns="http://www.w3.org/2000/svg"><defs>
 <symbol id="logo" viewBox="0 0 38 38"><g stroke="currentColor" stroke-width="2.5" stroke-linecap="round" fill="none"><path d="M6 23V10l8-4v14m5-2V4l7 4v10m5-2V12"/><path d="M3 29Q11 21 19 24T35 19M5 34Q11 28 19 30T33 26"/></g></symbol>
@@ -25,7 +25,7 @@
 <header>
  <div class="brand"><button id="home" aria-label="上海滨江南段-视野模拟" title="返回两岸总览"><svg><use href="#logo"/></svg><b>上海滨江南段-视野模拟</b></button><button id="browse" title="浏览沿江新盘">沿江新盘 <b id="nSites"></b>⌄</button></div>
  <nav id="mode" class="seg"><button data-mode="air" class="on"><svg><use href="#cube"/></svg>鸟瞰</button><button data-mode="map" title="正上方俯视 · 正交投影"><svg><use href="#orth"/></svg>俯视</button><button data-mode="win"><svg><use href="#pane"/></svg>窗景</button><button data-mode="split"><svg><use href="#split"/></svg>规划对比</button></nav>
- <div class="tools"><button id="openMap" title="查看控规地图"><svg><use href="#map"/></svg><span>控规地图</span></button><button id="about" title="资料与精度"><svg><use href="#info"/></svg><span>资料与精度</span></button></div>
+ <div class="tools"><button id="transport" title="地铁与桥隧" aria-label="地铁与桥隧"><svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="15" rx="4"/><path d="M4 11h16M12 3v8M8 18l-3 4m11-4 3 4M8 14h.5m7 0h.5"/></svg><span>地铁桥隧</span></button><button id="openMap" title="查看控规地图"><svg><use href="#map"/></svg><span>控规地图</span></button><button id="about" title="资料与精度"><svg><use href="#info"/></svg><span>资料与精度</span></button></div>
 </header>
 <main id="stage"><canvas id="scene" aria-label="浦东前后滩及徐汇滨江三维模型，拖动平移，右键或双指旋转，滚轮或双指缩放" tabindex="0"></canvas>
  <div id="markers"></div>
@@ -34,11 +34,15 @@
   <div id="planBox"><button id="plan" aria-pressed="true"><svg><use href="#layers"/></svg><span>叠加规划</span><i class="switch"></i></button><button id="layersBtn" title="图层和情景设置"><svg><use href="#gear"/></svg></button></div>
   <div id="layerMenu" class="paper" hidden>
    <strong>图层与情景</strong><small>俯视放大后显示楼号和高度。「约」为估高，「推」为推定楼号。图斑与模拟编号仅供定位。</small><label><input id="labels" type="checkbox" checked>道路、楼盘与地标注记</label>
+   <label><input id="showTraffic" type="checkbox" checked>地铁站与桥隧</label>
+   <label><input id="showLines" type="checkbox">俯视显示轨交线路</label>
+   <small>蓝圈为运营站，橙圈为在建站。隧道用虚线标示。关闭叠加规划可隐藏在建部分。</small>
    <div class="line"><span>推演高度</span><b id="percent">100%</b></div>
    <input type="range" min="25" max="100" step="5" value="100" id="scale" aria-label="推演方案的高度比例">
    <small id="scenario"></small><small><em></em>砂金色为推演体块，位置和轮廓为估算。高度比例作用于两岸塔楼。<button id="westInfo">西岸规划依据与视角 ↗</button></small>
   </div>
  </div>
+ <div id="travelCard" class="paper" hidden><button id="travelDetail"></button><button id="travelClose" aria-label="退出交通定位">×</button></div>
  <div id="rail">
   <button id="compass" title="正北方向"><svg viewBox="0 0 40 40" id="needle"><text x="20" y="10" text-anchor="middle">N</text><path d="M20 13 26 32 20 27 14 32Z" fill="#135e58" stroke="none"/><path d="M20 13V27L14 32Z" fill="#85af9c" stroke="none"/></svg></button>
   <div><button id="zoomin" title="放大"><svg><use href="#plus"/></svg></button><button id="zoomout" title="缩小"><svg><use href="#min"/></svg></button></div>
@@ -75,5 +79,5 @@
  </div>
 </aside>
 <dialog id="dialog"><div class="line dialogTop"><h2 id="dialogTitle"></h2><button id="dismiss" title="关闭"><svg><use href="#close"/></svg></button></div><div id="content"></div></dialog>
-<script type="module" src="./app.js?v=20261217e"></script>
+<script type="module" src="./app.js?v=20261217f"></script>
 </body></html>

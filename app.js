@@ -1,21 +1,42 @@
-import {mapLabels} from './mapLabels.js?v=20261217e'
+import {transportPanel,findStop,nearest,anchor as transitPoint,present as transitVisible} from './transit.js'
+import {mapLabels} from './mapLabels.js?v=20261217f'
 import {gSources,eastLot} from './gBlock.js'
-import {areas,places,streetBlocks,kinds,zoneIndex,blockAt,bounds,prepare,temporary,evidence,districtRefs,heightNote,outline} from './explore.js?v=20261217e'
+import {areas,places,streetBlocks,kinds,zoneIndex,blockAt,bounds,prepare,temporary,evidence,districtRefs,heightNote,outline} from './explore.js?v=20261217f'
 import {southPins,sources as southSources,lanes,trails,reserves} from './sanlin.js'
-import {gestures,panDelta} from './gestures.js?v=20261217e'
-import {parcels,streets} from './west.js?v=20261217e'
-import {future,west,DEG,vec,projects,districtData,position,towardWater,clamp,bearing,lots,blocks,lookup,slot,unit,eye,names,phases,marks,towers,refs,world,scan,stats,hits} from './model.js?v=20261217e'
-import {Scene} from './scene.js?v=20261217e'
+import {gestures,panDelta} from './gestures.js?v=20261217f'
+import {parcels,streets} from './west.js?v=20261217f'
+import {future,west,DEG,vec,projects,districtData,position,towardWater,clamp,bearing,lots,blocks,lookup,slot,unit,eye,names,phases,marks,towers,refs,world,scan,stats,hits} from './model.js?v=20261217f'
+import {Scene} from './scene.js?v=20261217f'
 const $=s=>document.getElementById(s),$$=s=>Array.from(document.querySelectorAll(s)),icon=id=>'<svg><use href="#'+id+'"/></svg>',mobile=()=>innerWidth<=760
 const link=(url,s)=>'<a target="_blank" rel="noopener noreferrer" href="'+url+'">'+s+'</a>'
-const get=file=>fetch('./'+file+'.json?v=20261217e').then(r=>r.json())
+const get=file=>fetch('./'+file+'.json?v=20261217f').then(r=>r.json())
 let sales={},registry={doors:[],retired:[]}
 let southPart='all'
 let overview=true,chosenZone='全部',nextMode='air'
 let q={key:'',k:0,f:18,eye:1.6,shift:0,win:0,layout:'',flip:false}
 let showHeights=false,filter='',region='全部',band='全部',currentSite,selectedYear='全部'
 let map,urls,scene,frame=0,mode='air',plan=true,scale=1,rays=[],lastKey='',lastLook
-let flatMap=false,mapYaw=0
+let flatMap=false,mapYaw=0,travel=null
+function transitInfo(selected=null){
+ const t=lookup(q.key),center=overview?[ax,az]:t.c
+ transportPanel({dialog,move:gotoTraffic,center,from:overview?'地图中心':esc(t.project?.name||names[t.ph])+' '+esc(keyName(t)),selected})
+}
+function gotoTraffic(o,flat){
+ $('dialog').close()
+ if(mode!=='air')setMode('air')
+ $('showTraffic').checked=true
+ if(o.lines)$('showLines').checked=true
+ if(o.work||o.works?.length)plan=true
+ travel=o;showHeights=false;mapYaw=0;flatMap=flat
+ const large=o.shape==='arch'||o.shape==='stay',tube=o.kind==='隧道'
+ ;[ax,az]=transitPoint(o);ay=large?55:12;pitch=large?-23:-39
+ yaw=o.id==='lupu'?287:o.id==='xupu'?345:o.id==='nanpu'?25:o.id==='jiming'?295:342
+ distance=flat?(tube?1870:large?1130:o.id==='jiming'?635:515):(large?1200:tube?1750:680)
+ if(mobile())distance*=flat?(tube?1.55:1.07):1.38
+ compact(mobile());syncMode();refresh()
+}
+function clearTraffic(){travel=null;show('travelCard',false)}
+
 let zoom=1,yaw=0,pitch=0,distance=0,ax=0,az=0,ay=0
 const inside=(p,s)=>s.some(([x,y,w,h])=>Math.abs(p[0]-x)<w&&Math.abs(p[1]-y)<h)
 const set=(id,s)=>$(id).textContent=s
@@ -94,6 +115,7 @@ function refresh(floorOnly=false){
  scene.setFocus(q);draw()
 }
 function choose(key,k=0){
+ const wasTravel=!!travel;clearTraffic()
  const wasHome=overview
  if(wasHome&&lookup(key)){
   outline(scene)
@@ -104,7 +126,7 @@ function choose(key,k=0){
  if(!t)return
  let other=t.ph!==lookup(q.key).ph
  q={...q,key,k,manual:null,win:!other&&t.external&&t.sampling&&lookup(q.key).sampling?q.win:0,shift:0,layout:'',flip:false,f:clamp(q.f,t.min,t.f)}
- if(wasHome||mode!=='air'||other||t.external&&Math.hypot(ax-t.c[0],az-t.c[1])>470||!t.external&&Math.hypot(ax,az)>510)reset()
+ if(wasTravel||wasHome||mode!=='air'||other||t.external&&Math.hypot(ax-t.c[0],az-t.c[1])>470||!t.external&&Math.hypot(ax,az)>510)reset()
  refresh()
 }
 function floor(f){let t=lookup(q.key);q.f=clamp(+f,t.min,t.f);refresh(true)}
@@ -118,6 +140,7 @@ function visit(id){
  ;[ax,az,ay,yaw,pitch,distance]=scenes[id];draw()
 }
 function reset(){
+ clearTraffic()
  if(overview&&zoneIndex(chosenZone)>=0){if(focusBlock)inspectBlock(focusBlock);else if(focusPlace)locate(focusPlace);else areaView(zoneIndex(chosenZone),category);return}
  if(overview&&chosenZone==='前滩南'){southView(southPart);return}
  if(overview){[ax,az,ay,yaw,pitch,distance]=[-600,180,30,340,-42,mobile()?2400:2070];draw();return}
@@ -162,13 +185,18 @@ function makeView(w,h){
 }
 function pin(x,y,text,style=''){let el=document.createElement('div');el.className='pin '+style;el.style.left=x+'px';el.style.top=y+'px';let b=document.createElement('b');b.textContent=text;el.append(b);$('markers').append(el)}
 function points(view,i){
- if(view.ortho)return mapLabels($('markers'),scene,view,q,{mobile:mobile(),plan,scale,labels:$('labels').checked,heights:showHeights,focusBlock,focusPlace})
+ if(view.ortho)return mapLabels($('markers'),scene,view,q,{mobile:mobile(),plan,scale,labels:$('labels').checked,heights:showHeights,focusBlock,focusPlace,traffic:$('showTraffic').checked,lines:$('showLines').checked,travel})
  let t=lookup(q.key),used=[],{x,y,w,h}=scene.viewport
  let ok=([a,b,vis])=>vis&&a>x+(!mobile()&&!document.body.classList.contains('clean')?$('panel').offsetWidth+81:52)&&a<x+w-44&&b>y+50&&b<y+h-28
  if(view.aerial&&!overview){
   let center=t.anchor?(q.manual||t.c):t.c
   let pos=scene.project(center[0],t.anchor?eye(q).y+3:t.top+2,center[1])
   if(ok(pos)){pin(pos[0],pos[1],(t.external?(t.anchor?'观察点':t.id):t.doors[q.k]?t.doors[q.k]+' 号':t.id+'#')+' · '+(showHeights&&!t.anchor?fmt(t.h)+' m':q.f+'F'),'sel');used.push([...pos.slice(0,2),124,49])}
+ }
+ if(view.aerial&&travel&&$('showTraffic').checked&&transitVisible(travel,plan)){
+  const [tx,tz]=transitPoint(travel,plan)
+  const [px,py,vis]=scene.project(tx,(travel.h||0)+6,tz)
+  if(vis){pin(px,py,travel.name,'sel');used.push([px,py,129,42])}
  }
  bankLabels(view,used,ok,t)
  if(view.aerial&&$('labels').checked&&Math.abs(ax)<2300&&az>1750&&!showHeights){
@@ -243,6 +271,9 @@ function render(){
   scene.render(0,0,W,H,{...view,shift:[left,bottom]},q,plan,scale)
   points(view,0)
  }
+ const card=travel&&view.aerial&&$('showTraffic').checked&&transitVisible(travel,plan)
+ show('travelCard',!!card)
+ if(card)set('travelDetail',travel.name+(plan&&(travel.work||travel.works?.length)?travel.lines?.length?' · 换乘在建':' · 在建':'')+'  ›')
  lastLook=view
  $('needle').style.transform='rotate('+(-view.yaw)+'deg)'
  $('compass').title='朝向 '+dirName(view.yaw)+' '+Math.round(bearing(view.yaw))+'° · 点按朝北'
@@ -288,6 +319,10 @@ function pick(x,y){
  if(lastLook.ortho){
   // Tags may be moved slightly off the roof to avoid overlaps. They share
   // canvas gestures, so a drag that starts on a tag still pans the map.
+  for(const el of $$('#markers .transport')){
+   const r=el.getBoundingClientRect()
+   if(x>=r.left&&x<=r.right&&y>=r.top&&y<=r.bottom){transitInfo(el.building);return}
+  }
   for(const el of $$('#markers .building')){
    const r=el.getBoundingClientRect()
    if(el.building&&x>=r.left&&x<=r.right&&y>=r.top&&y<=r.bottom){chosen=el.building;break}
@@ -385,6 +420,11 @@ function events(){
  $('plan').onclick=()=>{plan=!plan;refresh()}
  $('layersBtn').onclick=()=>show('layerMenu',$('layerMenu').hidden)
  $('labels').onchange=draw
+ $('transport').onclick=()=>transitInfo()
+ $('travelDetail').onclick=()=>transitInfo(travel)
+ $('travelClose').onclick=()=>{clearTraffic();reset();draw()}
+ $('showTraffic').onchange=()=>{if(!$('showTraffic').checked)$('showLines').checked=false;draw()}
+ $('showLines').onchange=()=>{if($('showLines').checked)$('showTraffic').checked=true;draw()}
  $('westInfo').onclick=westGuide
  $('scale').oninput=e=>{scale=+e.target.value/100;bar(e.target);set('percent',e.target.value+'%');set('scenario','总部约 '+Math.round(195*scale)+' m，金融城 D 主塔约 '+Math.round(290*scale)+' m。上钢沿江约 '+Math.round(24*scale)+' m，后排约 '+Math.round(48*scale)+' m。东侧最高约 '+Math.round(96*scale)+' m，北侧约 '+Math.round(168*scale)+' m。')}
  $('scale').onchange=()=>{if(!plan){plan=true;$('plan').setAttribute('aria-pressed',true);set('notes','砂金色为规划推演 · 窗景估算')}draw()}
@@ -421,7 +461,7 @@ async function start(){
   if(!t&&params.has('site')){let a=projects[Number(params.get('site'))-1];if(a)t=lookup(a.keys.find(k=>lookup(k).id==='31-02·3西')||a.keys[a.defaultTower??0])}
   if(params.get('mode')==='map'){flatMap=true;mapYaw=0}
   else if(params.get('mode')==='air')flatMap=false
-  if(!t&&(!params.has('mode')||params.get('mode')==='map'))home()
+  if(!t&&(!params.has('mode')||params.get('mode')==='map'||params.has('transport')))home()
   else if(!t)choose(ordered()[0].keys[0])
   if(t){
    choose(t.key,clamp(parseInt(params.get('slot'))-1||0,0,t.types.length-1))
@@ -437,6 +477,11 @@ async function start(){
     areaView(i,p?.[1]||params.get('kind'))
     if(p)locate(p)
    }
+  }
+  else if(params.has('transport')){
+   const o=findStop(params.get('transport'))
+   if(o)gotoTraffic(o,params.get('mode')!=='air')
+   else transitInfo()
   }
   else if(!t&&params.has('south'))southView(params.get('south'))
   else if(params.has('west'))westGuide()
@@ -647,8 +692,12 @@ function projectSheet(target){
   const origin=b.model?.match?'<small>'+b.model.match+' · '+(b.model.oldPlot?'原图斑 '+b.model.oldPlot:'新补录')+'</small>':''
   return '<button data-building="'+b.key+'" class="'+(q.key===b.key?'active':'')+'"><span>'+esc(keyName(b))+'</span>'+origin+'<b>'+fmt(b.h)+' m</b><small>'+b.f+' 层 · '+meta+'</small></button>'
  }).join('')
+ const nearStation=nearest(a.x,a.z,v=>!v.work).find(r=>r.o.lines)
+ const nearWork=nearest(a.x,a.z,v=>!!v.work).find(r=>r.o.lines)
+ const railLink='<button id="railNear">项目附近 · 直线距离　'+[nearStation,nearWork].map((r,j)=>r.o.name+' '+Math.round(r.d)+' m'+(j?'（在建）':'')).join('　')+' ›</button>'
  let proof=yq?'<p>图示高度 H 从建筑 ±0.00 起算。相对道路的模型基准加 '+(yq===1?'1.15':'3.35')+' 米，视点另按楼层和眼高计算。主楼、屋顶及遮挡计算采用同一高度上限。</p>'+link(a.links[0][1],'查看市规划资源局公示总图'):'<p>'+esc(a.method)+'</p>'+(a.planFiles||[]).map(([l,f])=>link(f,l)).join(' ')
- dialog(a.name, '<div class="strap">'+esc(a.zone)+'　'+a.year+(a.schemeOnly?' 年公示方案　':' 年推售记录　')+esc(a.grade)+'</div><h3>'+esc(a.alias||a.name)+'</h3><p>'+esc(a.address)+'<br>'+esc(a.floors)+'　'+esc(a.area)+'</p><p>'+esc(a.details)+'</p>'+proof+lotDiagram(a)+(cells?'<h3>选择楼栋</h3>'+search+'<div class="buildingGrid">'+cells+'</div>':'<button id="toPoint" class="primary">进入项目观察点</button>')+galleries(a)+'<h3>公开资料</h3><div class="refs">'+sources(a)+'</div>')
+ dialog(a.name, '<div class="strap">'+esc(a.zone)+'　'+a.year+(a.schemeOnly?' 年公示方案　':' 年推售记录　')+esc(a.grade)+'</div><h3>'+esc(a.alias||a.name)+'</h3><p>'+esc(a.address)+'<br>'+esc(a.floors)+'　'+esc(a.area)+'</p><p>'+esc(a.details)+'</p>'+railLink+proof+lotDiagram(a)+(cells?'<h3>选择楼栋</h3>'+search+'<div class="buildingGrid">'+cells+'</div>':'<button id="toPoint" class="primary">进入项目观察点</button>')+galleries(a)+'<h3>公开资料</h3><div class="refs">'+sources(a)+'</div>')
+ $('railNear').onclick=()=>transportPanel({dialog,move:gotoTraffic,center:[a.x,a.z],from:esc(a.name)})
  if(search){
   const field=$('roofQuery'),cells=$$('.buildingGrid [data-building]')
   field.oninput=()=>{
