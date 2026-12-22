@@ -1,6 +1,7 @@
+import {mediaBuildings,garden,mediaLots} from './mediaPort.js'
 import {spans} from './crossings.js'
 import {gContext} from './gBlock.js'
-import {cityLayers,refineSites,greens} from './banks.js'
+import {cityLayers,refineSites,greens} from './banks.js?v=20261222a'
 import {addYunjin} from './yunjin.js'
 import {sanlin,southContext,channels,parks,southScenario} from './sanlin.js'
 import {refine} from './houtan.js'
@@ -160,7 +161,8 @@ export const west=scheme.map(([group,name,x,y,w,d,top,angle])=>{
  let c=geo(x,y)
  return {group,name,id:name,c,p:rect(...c,w,d,angle),top,future:true}
 })
-future.push(...west,...southScenario(rect))
+export const media=mediaBuildings(rect)
+future.push(...west,...southScenario(rect),...media)
 export const globe={c:[-1082,750],top:60,r:30,future:true,name:'西岸星穹示意'}
 export const annex=[{name:'一期配套',p:rect(-55,-115,23,14,32),top:8},{name:'二期配套',p:rect(-31,67,25,10),top:9},{name:'二期配套',p:rect(77,38,29,9),top:9}]
 export const marks=[['西岸梦中心',-1003,30,407],['西岸美术馆',-1182,32,-286],['西岸双塔',-1560,255,213],['上海 SK 大厦',-183,281,-612],['前滩中心',527,285,1515],['东方体育中心',285,59,832],['油罐艺术中心',-1154,24,36],['前滩太古里',525,40,1234],['黄 浦 江',-699,3,10],['后滩',-330,50,-840],['徐汇滨江',-1520,120,-325],['川杨河',-21,4,386],['西岸星穹 · 示意',-1082,65,750]]
@@ -246,7 +248,8 @@ export function world(city,h){
   o.c??=[u/o.p.length,v/o.p.length];o.r=Math.max(...o.p.map(p=>Math.hypot(p[0]-o.c[0],p[1]-o.c[1])))
   if(o.ph)o.name=names[o.ph]+' '+o.id+(o.external?'':'#')
  }
- for(let o of context)o.displaced=future.some(b=>Math.hypot(o.c[0]-b.c[0],o.c[1]-b.c[1])<o.r+b.r&&b.p.some(p=>hits(p,[1,0],o.p).length%2)||hits(o.c,[1,0],b.p).length%2)
+ const port=[garden,...mediaLots.map(l=>l.p)]
+ for(let o of context)o.displaced=(Math.abs(o.c[0]+1400)<156&&Math.abs(o.c[1]-920)<115&&port.some(p=>hits(o.c,[1,0],p).length%2))||future.some(b=>Math.hypot(o.c[0]-b.c[0],o.c[1]-b.c[1])<o.r+b.r&&b.p.some(p=>hits(p,[1,0],o.p).length%2)||hits(o.c,[1,0],b.p).length%2)
  return {...city,water:city.water.concat(channels),parks:city.parks.concat(greens,parks.map(p=>p[1])),context,near:[...towers.filter(t=>!t.anchor),...annex,...context],cache:new Map()}
 }
 // For each azimuth compare the ray to the far edge of each water segment to all roof tops closer to the observer.

@@ -1,13 +1,14 @@
+import {mediaPlace,mediaSources,mediaLots,garden,oldLink,mediaRoad} from './mediaPort.js'
 import {aerialTransit} from './aerial.js?v=20261220a'
 import {transportPanel,findStop,nearest,anchor as transitPoint,present as transitVisible} from './transit.js?v=20261220a'
-import {mapLabels} from './mapLabels.js?v=20261220a'
+import {mapLabels} from './mapLabels.js?v=20261222a'
 import {gSources,eastLot} from './gBlock.js'
-import {areas,places,streetBlocks,kinds,zoneIndex,blockAt,bounds,prepare,temporary,evidence,districtRefs,heightNote,outline} from './explore.js?v=20261217f'
+import {areas,places,streetBlocks,kinds,zoneIndex,blockAt,bounds,prepare,temporary,evidence,districtRefs,heightNote,outline} from './explore.js?v=20261222a'
 import {southPins,sources as southSources,lanes,trails,reserves} from './sanlin.js'
 import {gestures,panDelta} from './gestures.js?v=20261217f'
 import {parcels,streets} from './west.js?v=20261217f'
-import {future,west,DEG,vec,projects,districtData,position,towardWater,clamp,bearing,lots,blocks,lookup,slot,unit,eye,names,phases,marks,towers,refs,world,scan,stats,hits} from './model.js?v=20261217f'
-import {Scene} from './scene.js?v=20261217f'
+import {media,future,west,DEG,vec,projects,districtData,position,towardWater,clamp,bearing,lots,blocks,lookup,slot,unit,eye,names,phases,marks,towers,refs,world,scan,stats,hits} from './model.js?v=20261222a'
+import {Scene} from './scene.js?v=20261222a'
 const $=s=>document.getElementById(s),$$=s=>Array.from(document.querySelectorAll(s)),icon=id=>'<svg><use href="#'+id+'"/></svg>',mobile=()=>innerWidth<=760
 const link=(url,s)=>'<a target="_blank" rel="noopener noreferrer" href="'+url+'">'+s+'</a>'
 const get=file=>fetch('./'+file+'.json?v=20261217f').then(r=>r.json())
@@ -187,7 +188,7 @@ function makeView(w,h){
  if(air&&flatMap)return {pos:[ax,1000,az],yaw:mapYaw,pitch:-90,vf,distance,aerial:true,overview,ortho:true,mpp:2*distance*Math.tan(vf*DEG/2)/h}
  return {pos,yaw,pitch,vf,distance,aerial:air,overview,hf:2*Math.atan(Math.tan(vf*DEG/2)*w/h)/DEG}
 }
-function pin(x,y,text,style=''){let el=document.createElement('div');el.className='pin '+style;el.style.left=x+'px';el.style.top=y+'px';let b=document.createElement('b');b.textContent=text;el.append(b);$('markers').append(el)}
+function pin(x,y,text,style=''){let el=document.createElement('div');el.className='pin '+style;el.style.left=x+'px';el.style.top=y+'px';let b=document.createElement('b');b.textContent=text;el.append(b);$('markers').append(el);return el}
 function points(view,i){
  if(view.ortho)return mapLabels($('markers'),scene,view,q,{mobile:mobile(),plan,scale,labels:$('labels').checked,heights:showHeights,focusBlock,focusPlace,traffic:$('showTraffic').checked,lines:$('showLines').checked,travel})
  let t=lookup(q.key),used=[],{x,y,w,h}=scene.viewport
@@ -208,6 +209,22 @@ function points(view,i){
   aerialTransit($('markers'),scene,view,plan,travel,used,mobile())
   // Keep ordinary place names clear of the compass and zoom controls.
   used.push([w-28,h-scene.shift[1]-145,94,151])
+ }
+ if(plan&&$('labels').checked&&!showHeights){
+  for(const o of media){
+   if(o.wing)continue
+   const [tx,tz]=o.c,pos=scene.project(tx,o.top*scale+2,tz)
+   if(!ok(pos)||inside(pos,used))continue
+   if(view.aerial){
+    if(Math.hypot(tx-ax,tz-az)>distance*.82||distance>1850||pos[0]<scene.shift[0]+65||pos[1]>h-scene.shift[1]-30)continue
+   }else{
+    const e=eye(q),a=Math.floor(bearing(Math.atan2(tx-e.p[0],e.p[1]-tz)/DEG))
+    if(Math.hypot(tx-e.p[0],tz-e.p[1])>2400||rays[0][a].blocker!==o&&rays[0][a].first!==o)continue
+   }
+   const title='字节 '+o.lot+' · '+(scale===1?'限高':'推演')+fmt(o.top*scale)+' m'
+   pin(pos[0],pos[1],title,'shops mediaTower')
+   used.push([...pos.slice(0,2),mobile()?114:139,50])
+  }
  }
  bankLabels(view,used,ok,t)
  if(view.aerial&&$('labels').checked&&Math.abs(ax)<2300&&az>1750&&!showHeights){
@@ -325,7 +342,12 @@ function pick(x,y){
  const {pos}=lastLook,cam=scene.camera,screen=scene.el.getBoundingClientRect()
  const point=cam.position.clone().set(2*(x-screen.left)/screen.width-1,1-2*(y-screen.top)/screen.height,.5).unproject(cam)
  let near=Infinity,chosen=null
- const all=overview||lastLook.ortho?[...towers,...map.context]:towers
+ const all=overview||lastLook.ortho?[...towers,...map.context]:[...towers]
+ if(plan)all.push(...media)
+ for(const el of $$('#markers .mediaTower')){
+  const r=el.getBoundingClientRect()
+  if(x>=r.left&&x<=r.right&&y>=r.top&&y<=r.bottom){mediaInfo();return}
+ }
  for(const el of $$('#markers .transport')){
   const r=el.getBoundingClientRect()
   if(x>=r.left&&x<=r.right&&y>=r.top&&y<=r.bottom){transitInfo(el.building);return}
@@ -352,11 +374,12 @@ function pick(x,y){
   for(let t of all){
    if(t.anchor||plan&&t.displaced||t.form==='hill')continue
    if(Math.abs((t.c[0]-pos[0])*p.z-(t.c[1]-pos[2])*p.x)>r*t.r)continue
-   let d=hits([pos[0],pos[2]],[p.x/r,p.z/r],t.p),top=(t.top-pos[1])/p.y*r
+   const roof=t.media?t.top*scale:t.top
+   let d=hits([pos[0],pos[2]],[p.x/r,p.z/r],t.p),top=(roof-pos[1])/p.y*r
    if(!d.length)continue
    let start=d[0],alt=pos[1]+start*p.y/r
-   if(alt>t.top&&d.at(-1)>=top&&top>start)start=top
-   else if(alt>t.top||alt<0)continue
+   if(alt>roof&&d.at(-1)>=top&&top>start)start=top
+   else if(alt>roof||alt<0)continue
    if(start<near){near=start;chosen=t}
   }
   if(!chosen&&overview&&p.y<0&&category==='街坊'){
@@ -365,6 +388,7 @@ function pick(x,y){
   }
  }
  if(chosen){
+  if(chosen.media){mediaInfo();return}
   if(!chosen.key){pickContext(chosen);return}
   choose(chosen.key);if(mobile())compact(flatMap)
  }
@@ -408,6 +432,8 @@ function events(){
  $('results').onclick=e=>{
  const target=e.target.closest('button')?.dataset
  if(!target)return
+ if('mediaInfo' in target){mediaInfo();return}
+ if('mediaSite' in target||target.poi!=null&&places[+target.poi]===mediaPlace){visitMedia();return}
  if(target.poi!=null){locate(places[+target.poi]);return}
  if(target.block!=null){inspectBlock(bounds[+target.block]);return}
  if(target.object!=null){pickContext(focusBlock.objects[+target.object]);return}
@@ -438,7 +464,7 @@ function events(){
  $('showTraffic').onchange=()=>{if(!$('showTraffic').checked)$('showLines').checked=false;draw()}
  $('showLines').onchange=()=>{if($('showLines').checked)$('showTraffic').checked=true;draw()}
  $('westInfo').onclick=westGuide
- $('scale').oninput=e=>{scale=+e.target.value/100;bar(e.target);set('percent',e.target.value+'%');set('scenario','总部约 '+Math.round(195*scale)+' m，金融城 D 主塔约 '+Math.round(290*scale)+' m。上钢沿江约 '+Math.round(24*scale)+' m，后排约 '+Math.round(48*scale)+' m。东侧最高约 '+Math.round(96*scale)+' m，北侧约 '+Math.round(168*scale)+' m。')}
+ $('scale').oninput=e=>{scale=+e.target.value/100;bar(e.target);set('percent',e.target.value+'%');set('scenario','字节跳动 R-1 / R-3 按 '+fmt(scale*80)+' / '+fmt(scale*120)+' m 推演。总部约 '+Math.round(195*scale)+' m，金融城 D 主塔约 '+Math.round(290*scale)+' m。上钢沿江约 '+Math.round(24*scale)+' m，后排约 '+Math.round(48*scale)+' m。东侧最高约 '+Math.round(96*scale)+' m，北侧约 '+Math.round(168*scale)+' m。')}
  $('scale').onchange=()=>{if(!plan){plan=true;$('plan').setAttribute('aria-pressed',true);set('notes','砂金色为规划推演 · 窗景估算')}draw()}
  $('scale').oninput({target:$('scale')})
  $('byFloor').onclick=byFloor;$('openMap').onclick=()=>overview?atlas():openMap();$('about').onclick=about;$('layoutBtn').onclick=layout
@@ -474,7 +500,7 @@ async function start(){
   if(!t&&params.has('site')){let a=projects[Number(params.get('site'))-1];if(a)t=lookup(a.keys.find(k=>lookup(k).id==='31-02·3西')||a.keys[a.defaultTower??0])}
   if(params.get('mode')==='map'){flatMap=true;mapYaw=0}
   else if(params.get('mode')==='air')flatMap=false
-  if(!t&&(!params.has('mode')||params.get('mode')==='map'||params.has('transport')))home()
+  if(!t&&(!params.has('mode')||params.get('mode')==='map'||params.has('transport')||params.has('bytedance')))home()
   else if(!t)choose(ordered()[0].keys[0])
   if(t){
    choose(t.key,clamp(parseInt(params.get('slot'))-1||0,0,t.types.length-1))
@@ -482,7 +508,14 @@ async function start(){
    q.win=clamp(parseInt(params.get('win'))||0,0,t.external||unit(q).side?2:1)
   }
   setMode(['air','split','win'].includes(params.get('mode'))?params.get('mode'):'air')
+  if(t&&params.has('bytedance')&&mode!=='air'){
+   const {p}=eye(q)
+   yaw=bearing(Math.atan2(mediaPlace[3]-p[0],p[1]-mediaPlace[4])/DEG)
+   pitch=-2
+   draw()
+  }
   if(mode==='air'&&/^(?:[4-9]|1[0-3])$/.test(params.get('area')))visit(+params.get('area'))
+  else if(!t&&params.has('bytedance'))visitMedia()
   else if(!t&&params.has('bank')){
    const i=areas.findIndex(a=>a[1]===params.get('bank'))
    if(i>=0){
@@ -612,14 +645,18 @@ function mapGround(cx,cz,width,height,overview=false){
  for(let p of map.parks)if(near(p))html+=polygon(p,'#cedfc4')
  for(let p of map.water)if(near(p))html+=polygon(p,'#99c4ce')
  html+=polygon(map.river,'#80b4c0','#c3ddd6',overview?30:5)
- for(let [w,p] of map.roads)if(w>=(overview?10:5)&&near(p))html+=linePath(p,overview?Math.max(w,16):w,'#fff')
+ for(let [w,p] of map.roads)if(w>=(overview?10:5)&&near(p))html+=linePath(plan&&p===map.roads[oldLink][1]?mediaRoad:p,overview?Math.max(w,16):w,'#fff')
+ if(plan&&near(garden)){
+  html+=polygon(garden,'#c9e1bb')
+  for(const o of media)html+=polygon(o.p,o.wing?'#e4c292':'#c28544')
+ }
  if(!overview&&cz+height/2>2000){
   for(const p of trails)if(near(p))html+=linePath(p,3,'#fff8da')
   for(const p of lanes)if(near(p))html+=linePath(p,6,'white')
   for(const [,p] of reserves)if(near(p))html+=polygon(p,'#e8dec6')
   if(plan)for(const o of future)if(o.sanlin&&near(o.p))html+=polygon(o.p,'#edbc78','#ac804b',1)
  }
- if(!overview)for(let o of map.context)if(near(o.p))html+=polygon(o.p,o.sanlin?'#c2945e':'#d5dfdc','#c2d2ce',.5)
+ if(!overview)for(let o of map.context)if(!(plan&&o.displaced)&&near(o.p))html+=polygon(o.p,o.sanlin?'#c2945e':'#d5dfdc','#c2d2ce',.5)
  return html
 }
 function localMap(t,large=false){
@@ -797,9 +834,33 @@ function areaView(i,section='住宅',filterText=''){
  if(entry)locate(entry)
  else focusOn(x,z,d,26,0)
 }
+function visitMedia(){
+ clearTraffic()
+ plan=true
+ chosenZone=areas[1][0];category='商业';$('lookup').value='字节'
+ locate(mediaPlace);directory();refresh()
+}
+function mediaInfo(){
+ const svg='<svg class="lotCheck" viewBox="-1564 782 373 277" aria-label="传媒港南端地块示意，北向上">'+
+  polygon(garden,'#c9e1bb')+mediaLots.map(l=>polygon(l.p,'#f4e4cb','#c99456',1.1)).join('')+
+  media.map(o=>polygon(o.p,o.wing?'#d6ad77':'#126862')).join('')+
+  media.filter(o=>!o.wing).map(o=>label(o.c[0],o.c[1]-6,o.lot,10,'white')+label(o.c[0],o.c[1]+6,o.top+' m',9,'white')).join('')+
+  label(-1467,877,'R-2 绿地',11)+label(-1400,811,'黄石路',11)+label(-1430,1038,'龙水南路',11)+
+  '<g transform="rotate(82 -1535 930)">'+label(-1535,930,'云锦路',11)+'</g><g transform="rotate(-54 -1282 912)">'+label(-1282,912,'龙腾大道',11)+'</g></svg>'
+ dialog(mediaPlace[2],svg+'<small>北向上 · 深绿为办公塔楼，棕色为商业裙房。图中高度为出让限高。</small>'+
+  '<p><b>成交与限高</b>　2026 年 12 月 21 日，字节跳动旗下汇智观云（上海）科技有限公司以 23.32 亿元竞得两宗商办用地。</p>'+
+  mediaLots.map(l=>'<div class="line"><b>188S-'+l.id+'</b><span>'+l.area.toLocaleString('zh-CN')+' ㎡ · 容积率 '+l.far+' · 限高 '+l.limit+' m</span></div>').join('')+
+  '<p><b>视野模拟</b>　地块按公开图示和道路估位。塔楼位置、轮廓、12 米裙房和道路改线均为推演。当前高度比例 '+Math.round(scale*100)+'%，两塔按 '+mediaLots.map(l=>fmt(l.limit*scale)+' 米').join('、')+' 计算，实际设计待核。</p>'+
+  '<p><a href="#tower=s21-0&floor=16&mode=split&bytedance" id="comparePort">从融创徐汇滨江壹号 4 栋 16 层看规划对比 ↗</a></p>'+
+  '<div class="refs">'+mediaSources.map(([n,url])=>link(url,n)).join(' ')+'</div>')
+ $('comparePort').onclick=()=>$('dialog').close()
+}
 function locate(v){
  focusPlace=v;focusBlock=null;outline(scene)
- focusOn(v[3],v[4],v[5],v[1]==='商业'?42:12)
+ if(v===mediaPlace){
+  focusOn(v[3],v[4],mobile()?285:430,38,316)
+  pitch=-36
+ }else focusOn(v[3],v[4],v[5],v[1]==='商业'?42:12)
  $$('#results [data-poi]').forEach(el=>el.classList.toggle('current',places[+el.dataset.poi]===v))
 }
 function inspectBlock(b){
@@ -839,6 +900,7 @@ function bankDirectory(i){
   set('totalSites',rows.length+(isBlocks?' 个街坊 · 路网估界':' 处 · '+category))
   $('order').querySelector('small').textContent=isBlocks?'地图索引':'点击定位'
   for(const b of rows)html+=isBlocks?button('data-block="'+b.i+'"',b.code,b.name,b.objects.length+' 体块','#718a9c'):button('data-poi="'+places.indexOf(b)+'"'+(focusPlace===b?' class="current"':''),b[2],b[6],'定位 ↗',category==='公园'?'#649749':category==='商业'?'#b6834d':'#677f9d')
+  if(rows.includes(mediaPlace)&&focusPlace===mediaPlace)html+='<button data-media-info>地块示意、限高与成交依据 ↗</button>'
   if(!rows.length)html='<p>没有匹配项，试试其他名称。</p>'
  }
  $('results').innerHTML=html+bankLink;$('results').scrollTop=0
@@ -848,7 +910,7 @@ function bankLabels(view,used,ok,t){
  if(!view.aerial||!$('labels').checked||showHeights)return
  const region=zoneIndex(chosenZone)
  if(overview&&region<0&&chosenZone!=='全部')return
- const items=places.filter(v=>(!overview||region<0||region===v[0])&&Math.hypot(v[3]-ax,v[4]-az)<distance*.93)
+ const items=places.filter(v=>v!==mediaPlace&&(!overview||region<0||region===v[0])&&Math.hypot(v[3]-ax,v[4]-az)<distance*.93)
  const priority=v=>v===focusPlace?-1e4:(v[1]===category?-800:0)+Math.hypot(v[3]-ax,v[4]-az)
  items.sort((a,b)=>priority(a)-priority(b))
  const labels=items.map(v=>[v[2],v[3],v[4],v[1]==='公园'?5:v[1]==='商业'?70:41,v[1]==='公园'?'green':v[1]==='商业'?'shops':''])
@@ -885,6 +947,12 @@ function directory(){
  const list=ordered().filter(a=>(!south||!['east','west'].includes(southPart)||a.south===parts[southPart][0])&&(chosenZone==='全部'||a.zone===chosenZone)&&cleanKey([a.name,a.alias,a.address,a.zone,a.south||'',a.south?a.models.map(m=>m.id).join(' '):''].join(' ')).includes(cleanKey($('lookup').value)))
  set('totalSites',list.length+' 个项目及分区'+(south?' · '+list.reduce((n,a)=>n+a.keys.length,0)+' 楼段':''))
  $('results').innerHTML=list.map(a=>'<button data-project="'+a.index+'"><i style="background:'+levels[a.grade]+'"></i><div><b>'+esc(a.name)+'</b><small>'+esc(a.south?'前滩南'+a.south+' · '+a.keys.length+' 楼段':a.zone)+' · '+a.grade+'</small></div><span title="距地图岸线约">'+Math.round(a.distance/10)*10+' m</span></button>').join('')||'<p>没有匹配项目，请换个关键词或板块。</p>'
+ const query=cleanKey($('lookup').value.trim())
+ if(query&&(chosenZone==='全部'||region===1)&&cleanKey(mediaPlace[2]+' 188S-R-1 188S-R-3 汇智观云 bytedance').includes(query)){
+  if(!list.length)$('results').replaceChildren()
+  set('totalSites',list.length+' 个住宅项目及分区 · 1 处商办')
+  $('results').insertAdjacentHTML('afterbegin','<button data-media-site><i style="background:#b6834d"></i><div><b>'+mediaPlace[2]+'</b><small>'+mediaPlace[6]+'</small></div><span>定位 ↗</span></button>')
+ }
  if(region>=0)$('results').insertAdjacentHTML('beforeend',bankLink)
  if(south)$('results').insertAdjacentHTML('beforeend',sourceButton)
  $('results').scrollTop=0

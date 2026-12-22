@@ -1,10 +1,11 @@
+import {mediaLots,garden as mediaGreen,oldLink,mediaRoad} from './mediaPort.js'
 import {shells} from './crossings.js'
-import {streetBlocks,greens,paths} from './banks.js'
+import {streetBlocks,greens,paths} from './banks.js?v=20261222a'
 import {landmark} from './landmarks.js'
 import {parks,trails,reserves,lanes} from './sanlin.js'
 import {parcels,streets} from './west.js?v=20261217f'
 import * as T from './three.js'
-import {globe,DEG,mix,clamp,vec,rect,eye,unit,lookup,towers,lots,blocks,annex,future} from './model.js?v=20261217f'
+import {globe,DEG,mix,clamp,vec,rect,eye,unit,lookup,towers,lots,blocks,annex,future} from './model.js?v=20261222a'
 let seed=872
 function rnd(){seed=seed*16807%2147483647;return seed/2147483647}
 function paint(sx,sy,draw){
@@ -128,9 +129,14 @@ function ground(map,s,sz,plan=false,scale=1,cx=0,cz=0){
   for(let p of streets){path(c,p,null,'#fcf7e8',13,false);path(c,p,null,'#b8bcb9',7,false)}
   for(let p of map.water)path(c,p,'#73acb3','#efebde',7)
   path(c,map.river,'#6199a5','#eae6d6',12)
-  for(let j=0;j<2;j++)for(let [w,p]of map.roads)path(c,p,null,j?(w<5?'#eae6d3':w<8?'#bdc0bc':'#a2adb0'):'#f3f0de',w+(j?0:3.8),false)
+  const roads=plan?map.roads.map((v,i)=>i===oldLink?[v[0],mediaRoad]:v):map.roads
+  if(plan){
+   path(c,mediaGreen,'#a0c58f','#eff3d9',2)
+   for(const lot of mediaLots)path(c,lot.p,'#eddcc6','#c48c4f',1.4)
+  }
+  for(let j=0;j<2;j++)for(let [w,p]of roads)path(c,p,null,j?(w<5?'#eae6d3':w<8?'#bdc0bc':'#a2adb0'):'#f3f0de',w+(j?0:3.8),false)
   c.setLineDash([4,4])
-  for(let [w,p]of map.roads)if(w>7)path(c,p,null,'#eae6d6',.48,false)
+  for(let [w,p]of roads)if(w>7)path(c,p,null,'#eae6d6',.48,false)
   c.setLineDash([])
   for(let p of lots.slice(1)){
    path(c,p,'#a2bc92','#f6f0e0',3.6)
@@ -380,6 +386,9 @@ export class Scene{
   this.westPlane=new T.Mesh(new T.PlaneGeometry(2048,2048),new T.MeshBasicMaterial({map:this.westBase}))
   this.westPlane.rotation.x=-Math.PI/2;this.westPlane.position.set(-1240,0,-2350)
   scene.add(this.westPlane)
+  this.mediaPlane=new T.Mesh(new T.PlaneGeometry(416,416),new T.MeshBasicMaterial())
+  this.mediaPlane.rotation.x=-Math.PI/2;this.mediaPlane.position.set(-1400,0,926)
+  scene.add(this.mediaPlane)
   this.southPlane=new T.Mesh(new T.PlaneGeometry(3200,3200),new T.MeshBasicMaterial({map:texture(ground(map,3200,2048,false,1,-60,3020))}))
   this.southPlane.rotation.x=-Math.PI/2;this.southPlane.position.set(-60,0,3020);scene.add(this.southPlane)
   // Identical quadrilaterals feed the GPU and the depth-buffer fallback.
@@ -460,7 +469,8 @@ export class Scene{
   ]
   for(const layer of this.edges||[])layer.visible=!!view.ortho
   this.focus.visible=view.aerial&&!view.overview;this.previous.visible=!plan;this.sphere.visible=plan;this.plans.visible=plan;this.plans.scale.y=scale
-  if(plan&&this.planKey!==scale){this.planTex?.dispose();this.planTex=texture(ground(this.map,1850,2048,true,scale));this.westPlan?.dispose();this.westPlan=texture(ground(this.map,2048,2048,true,scale,-1240,-2350));this.planKey=scale}
+  if(plan&&this.planKey!==scale){this.mediaPlane.material.map?.dispose();this.mediaPlane.material.map=texture(ground(this.map,416,768,true,scale,-1400,926));this.planTex?.dispose();this.planTex=texture(ground(this.map,1850,2048,true,scale));this.westPlan?.dispose();this.westPlan=texture(ground(this.map,2048,2048,true,scale,-1240,-2350));this.planKey=scale}
+  this.mediaPlane.visible=plan
   this.westPlane.material.map=plan?this.westPlan:this.westBase
   this.baseTex??=this.nearPlane.material.map
   this.nearPlane.material.map=plan?this.planTex:this.baseTex
@@ -481,7 +491,7 @@ function soft(s,view,q,plan,scale){
  const mx=(W+l)*.5,my=(H-b)*.5,f=my/Math.tan(vf*DEG/2),fog=rgb(213,229,237),ctx=s.ctx
  const img=ctx.createImageData(W,H),buf=new Uint32Array(img.data.buffer),zbuf=new Float32Array(W*H)
  s.far??=pixels(ground(s.map,12600,2048));s.plain??=pixels(s.ground)
- if(plan&&s.scale!==scale){s.futureGround=pixels(ground(s.map,1850,2048,true,scale));s.westFuture=pixels(ground(s.map,2048,2048,true,scale,-1240,-2350));s.scale=scale}
+ if(plan&&s.scale!==scale){s.mediaGround=pixels(ground(s.map,416,768,true,scale,-1400,926));s.futureGround=pixels(ground(s.map,1850,2048,true,scale));s.westFuture=pixels(ground(s.map,2048,2048,true,scale,-1240,-2350));s.scale=scale}
  s.westBase??=pixels(ground(s.map,2048,2048,false,1,-1240,-2350))
  if(ez>1000||view.overview)s.south??=pixels(ground(s.map,3200,2048,false,1,-60,3020))
  const westGround=plan?s.westFuture:s.westBase
@@ -496,7 +506,7 @@ function soft(s,view,q,plan,scale){
   let t=view.ortho?view.distance:-ey/down,fw=t*(cp-ry*sp),dx=cy*t/f,dz=sy*t/f,wx=ex+fw*sy-mx*dx,wz=ez-fw*cy-mx*dz,haze=1-Math.exp(-density*1.18*t*t)
   if(t>=(view.aerial?7000:4200)){buf.fill(fog,off,off+W);continue}
   for(let i=0;i<W;i++,wx+=dx,wz+=dz){
-   let c=s.south&&wx>-1659&&wx<1539&&wz>1421&&wz<4619?s.south[(((wz-1420)*.64)|0)*2048+(((wx+1660)*.64)|0)]:wx>-2264&&wx<-216&&wz>-3374&&wz<-1326?westGround[((3374+wz)|0)*2048+((2264+wx)|0)]:(Math.abs(wx)<924&&Math.abs(wz)<924)?local[((1024+wz*1.107027)|0)*2048+((1024+wx*1.107027)|0)]:Math.abs(wx)>6298||Math.abs(wz)>6298?fog:far[((1024+wz*.16253968)|0)*2048+((1024+wx*.16253968)|0)]
+   let c=plan&&wx>=-1608&&wx<-1192&&wz>=718&&wz<1134?s.mediaGround[((wz-718)*768/416|0)*768+((wx+1608)*768/416|0)]:s.south&&wx>-1659&&wx<1539&&wz>1421&&wz<4619?s.south[(((wz-1420)*.64)|0)*2048+(((wx+1660)*.64)|0)]:wx>-2264&&wx<-216&&wz>-3374&&wz<-1326?westGround[((3374+wz)|0)*2048+((2264+wx)|0)]:(Math.abs(wx)<924&&Math.abs(wz)<924)?local[((1024+wz*1.107027)|0)*2048+((1024+wx*1.107027)|0)]:Math.abs(wx)>6298||Math.abs(wz)>6298?fog:far[((1024+wz*.16253968)|0)*2048+((1024+wx*.16253968)|0)]
    if(!view.ortho&&(c&255)===97&&(c>>8&255)===153){
     hash=(hash*16807)%2147483647
     let v=(hash/2147483647-.5)*16+Math.sin(wx*.13+wz*.44)*3+Math.cos(wz*.054-wx*.037)*3-down*24

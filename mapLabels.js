@@ -1,7 +1,8 @@
+import {mediaPlace,oldLink,mediaRoad} from './mediaPort.js'
 import {transportMap} from './transit.js?v=20261220a'
 import {roadIds,estates,addressLabels} from './mapData.js'
-import {places} from './banks.js'
-import {towers,projects,lookup,future} from './model.js?v=20261217f'
+import {places} from './banks.js?v=20261222a'
+import {towers,projects,lookup,media,future} from './model.js?v=20261222a'
 
 // Road names follow the same centre lines as the map. Work in metres until
 // the final projection so zoom, rotation and the side panel move all layers together.
@@ -10,14 +11,16 @@ function prepare(map){
  if(source===map)return
  source=map;segments=[]
  for(const [name,ids] of Object.entries(roadIds))for(const i of ids){
-  const [width,path]=map.roads[i]
+  const [width,base]=map.roads[i]
+  for(const path of i===oldLink?[base,mediaRoad]:[base]){
   let length=0
   const points=path.map(([x,z],n)=>{
    if(n)length+=Math.hypot(path[n-1][0]-x,path[n-1][1]-z)
    return [x,z,length]
   })
   const [x,z]=points[0]
-  segments.push({name,width,points,length,x,z})
+  segments.push({name,width,points,length,x,z,planned:i===oldLink?path===mediaRoad:null})
+  }
  }
  residences=estates.filter(([n,x,z])=>!projects.some(a=>a.name===n||Math.hypot(a.x-x,a.z-z)<65))
 }
@@ -45,6 +48,7 @@ export function buildingText(o,scale=1){
   if(o.project?.yunjin)name=name.replace('洋房','')
   if(o.model?.plot&&o.id.startsWith(o.model.plot+'·'))name=o.id.slice(o.model.plot.length+1)
  }else if(o.ruining)name=o.ruining+'号楼·推'
+ else if(o.media)return ['字节 '+o.lot,(scale===1?'限高':'推演')+Number((o.top*scale).toFixed(1))+'m']
  else if(o.future){name='规划';h*=scale}
  else{
   name=o.mapName||addressLabels[o.id]||o.name?.match(/(?:[A-Za-z]?\d+号楼|\d+栋|\d+幢|[A-Z]\d+|[A-Z]座)$/)?.[0]||''
@@ -98,10 +102,11 @@ export function mapLabels(target,scene,view,q,{mobile,plan,scale,labels,heights,
   }
  }
  if(active&&!active.anchor)building(active.origin||active,true)
+ if(plan&&(labels||heights)&&k<=2.15)for(const o of media)if(!o.wing&&near(...o.c))building(o)
  if(traffic)transportMap(fragment,stamp,screen,view,plan,travel,lines)
  if(!labels&&!heights){target.append(fragment);return}
  if(focusBlock&&view.overview)stamp('estate selected',focusBlock.code,...screen(focusBlock.x,focusBlock.z),86,24)
- if(focusPlace&&view.overview)stamp('point',focusPlace[2],...screen(focusPlace[3],focusPlace[4]),focusPlace[2].length*14+14,24)
+ if(focusPlace&&focusPlace!==mediaPlace&&view.overview)stamp('point',focusPlace[2],...screen(focusPlace[3],focusPlace[4]),focusPlace[2].length*14+14,24)
  const group=projects.map(a=>[a.name,a.x,a.z,a])
  group.push(['瑞宁路20弄',-661,-2763,null])
  const sorted=rows=>rows.sort((a,b)=>Math.hypot(a[1]-cx,a[2]-cz)-Math.hypot(b[1]-cx,b[2]-cz))
@@ -142,6 +147,7 @@ export function mapLabels(target,scene,view,q,{mobile,plan,scale,labels,heights,
   for(const row of visible)if(!marked.has(row[0]))estate(...row)
   const best=new Map()
   for(const line of segments){
+   if(line.planned!=null&&line.planned!==plan)continue
    const {length,width,name}=line
    if(width<(k>3?10:k>1.35?7:4)||!near(line.x,line.z,length))continue
    const size=name.length*(width>=10?14:12)+8,half=size*k*.5
@@ -171,13 +177,14 @@ export function mapLabels(target,scene,view,q,{mobile,plan,scale,labels,heights,
   }
   for(const [n,x,z] of sorted(residences.filter(([,x,z])=>near(x,z))))estate(n,x,z,null,'neighborhood')
   if(!heights)for(const p of places){
+   if(p===mediaPlace&&(!plan||k<=2.15))continue
    if(!near(p[3],p[4])||p===focusPlace||p[2]==='西岸星穹'&&!plan)continue
    const [x,y]=screen(p[3],p[4])
    stamp('point'+(p[1]==='公园'?' park':''),p[2],x,y,p[2].length*13+12,21)
   }
  }
  if(detail){
-  for(const o of plan?future:[])if(near(...o.c))building(o)
+  for(const o of plan?future:[])if(!o.media&&near(...o.c))building(o)
   for(const o of map.context){
    if(o===active?.origin||o.ruining||o.form==='hill'||plan&&o.displaced||!near(...o.c)||o.top<4)continue
    if(heights||k<.65||addressLabels[o.id]||o.top>=55)building(o)

@@ -1,3 +1,4 @@
+import {mediaPlace} from './mediaPort.js'
 import {outlines} from './outlines.js'
 export {streetBlocks} from './streetBlocks.js'
 export const evidence=[
@@ -106,6 +107,7 @@ export const places=[
  [1,'文体','西岸大剧院',-995,167,505,'滨江剧场与广场'],
  [1,'商业','西岸梦中心',-1015,462,850,'滨江街区 · 分栋展示'],
  [1,'商业','西岸传媒港',-1385,564,1150,'星扬、腾讯、芒果及总台'],
+ mediaPlace,
  [1,'商业','西岸星穹',-1082,750,660,'仅在规划情景显示'],
  [1,'公园','上海植物园',-2897,2086,1540,'植物园、林地与水系'],
  [1,'公园','龙吴路南段',-2115,2667,1150,'上中路沿江绿带'],

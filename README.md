@@ -4,6 +4,14 @@
 
 [打开网站](https://az196560.github.io/shanghai-south-river-view/) · [沿江新盘](https://az196560.github.io/shanghai-south-river-view/#atlas) · [中海·云锦华庭](https://az196560.github.io/shanghai-south-river-view/#site=41)
 
+## 字节跳动 · 西岸传媒港
+
+[鸟瞰](https://az196560.github.io/shanghai-south-river-view/#bytedance&mode=air) · [俯视](https://az196560.github.io/shanghai-south-river-view/#bytedance&mode=map) · [融创徐汇滨江壹号 4 栋 16 层朝地块方向对比](https://az196560.github.io/shanghai-south-river-view/#tower=s21-0&floor=16&mode=split&bytedance)
+
+2026 年 12 月 21 日，汇智观云（上海）科技有限公司以 23.32 亿元竞得 WS5 单元 188S-R-1、188S-R-3 两宗商办地块。东北侧 R-1 限高 80 米，西南侧 R-3 限高 120 米。地块边界依公开示意图和道路估位。用两宗地的面积校准图面比例，保留 R-2 绿地。塔楼基底、分段商业裙房（估高 12 米）和龙水南路南侧线位均为假设，未核实建筑总平面。对比模式显示所有规划叠加的合计影响，默认按限高计算。搜索“字节”或进入徐汇滨江南段商业目录即可定位。
+
+[徐汇区规资局公示页](https://www.xuhui.gov.cn/zhengwu/gkxx/wbj/xhqghzrzyj/zdgz/ghgl/ghgsgg/2026/289/8a4c0c069a97abda01a0bd4c8a6b437a.html) · [分宗指标与用地图](https://www.focus.cn/a/1118105025_124720) · [成交信息](https://www.thepaper.cn/newsDetail_forward_34758788)
+
 ## 地铁与桥隧
 
 [鸟瞰交通图层](https://az196560.github.io/shanghai-south-river-view/#airTraffic) · 鸟瞰右上角「地铁与隧道」默认关闭。开启后将车站、轨交线和道路隧道投影至地面，点站名或隧道名可查看资料。此图层用于查看位置关系，线路可透过楼体显示，不参与窗景遮挡。俯视图层独立设置。已建桥梁始终保留，在建桥梁只随「叠加规划」切换。
