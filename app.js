@@ -14,6 +14,7 @@ const link=(url,s)=>'<a target="_blank" rel="noopener noreferrer" href="'+url+'"
 const get=file=>fetch('./'+file+'.json?v=20261217f').then(r=>r.json())
 let sales={},registry={doors:[],retired:[]}
 let southPart='all'
+let northToSouth=[],zones=[]
 let overview=true,chosenZone='全部',nextMode='air'
 let q={key:'',k:0,f:18,eye:1.6,shift:0,win:0,layout:'',flip:false}
 let showHeights=false,filter='',region='全部',band='全部',currentSite,selectedYear='全部'
@@ -492,7 +493,12 @@ async function start(){
  $('prices').onclick=()=>priceSheet(currentSite)
  districtData(a,d,h);for(const row of a)row.distance=towardWater([row.x,row.z],d.river).dist;set('nSites',projects.length)
  map=world(d,h);prepare(map);urls=p;scene=new Scene($('scene'),map)
- q.key=ordered()[0].keys[0];events()
+ // Keep source indices intact for shared URLs, tower lookup and price records.
+ // Positive z points south. Assign numbers once, before applying any filters.
+ northToSouth=[...projects].sort((a,b)=>a.z-b.z||a.x-b.x)
+ northToSouth.forEach((a,i)=>a.mapNo=String(i+1).padStart(2,'0'))
+ zones=['全部',...new Set(northToSouth.map(a=>a.zone))]
+ q.key=northToSouth[0].keys[0];events()
  function readHash(){
   const params=new URLSearchParams(location.hash.slice(1)),id=params.get('tower')
   if(params.has('airTraffic')){airTraffic=true;flatMap=false}
@@ -501,7 +507,7 @@ async function start(){
   if(params.get('mode')==='map'){flatMap=true;mapYaw=0}
   else if(params.get('mode')==='air')flatMap=false
   if(!t&&(!params.has('mode')||params.get('mode')==='map'||params.has('transport')||params.has('bytedance')))home()
-  else if(!t)choose(ordered()[0].keys[0])
+  else if(!t)choose(northToSouth[0].keys[0])
   if(t){
    choose(t.key,clamp(parseInt(params.get('slot'))-1||0,0,t.types.length-1))
    q.f=clamp(parseInt(params.get('floor'))||18,t.min,t.f)
@@ -791,13 +797,12 @@ function externalLayout(){
  $('toSheet').onclick=projectSheet
  $('apply').onclick=()=>{$('dialog').close();setMode('win')}
 }
-function ordered(){return [...projects].sort((a,b)=>a.z-b.z||a.x-b.x)}
 function mapHint(){if(flatMap)return mobile()?'放大查看楼号和高度 · “约”表示估高':'滚轮缩放 · 放大查看楼号和高度 · “约”表示估高';if(overview)return mobile()?'单指平移 · 点楼看视野':'拖动平移 · 右键旋转 · 滚轮缩放 · 点击建筑看视野';return mobile()?'单指平移 · 双指缩放或旋转':'拖动平移 · 右键旋转 · 滚轮缩放'}
 function home(){
  category='住宅';focusBlock=focusPlace=null;outline(scene)
  overview=true;nextMode='air';showHeights=false
  document.body.classList.remove('clean');document.body.classList.add('overview')
- chosenZone='全部';$('lookup').value='';q.key=ordered()[0].keys[0];q.k=0;q.f=Math.min(18,lookup(q.key).f);q.manual=null;q.win=0;q.layout='';q.flip=false;q.shift=0
+ chosenZone='全部';$('lookup').value='';q.key=northToSouth[0].keys[0];q.k=0;q.f=Math.min(18,lookup(q.key).f);q.manual=null;q.win=0;q.layout='';q.flip=false;q.shift=0
  setMode('air');set('hint',mapHint())
  set('inventory',new Set(projects.map(a=>a.zone)).size+' 个板块 · '+projects.length+' 个项目及分区 · '+projects.reduce((s,a)=>s+recordsFor(a).length,0)+' 条分户记录')
  directory()
@@ -914,7 +919,7 @@ function bankLabels(view,used,ok,t){
  const priority=v=>v===focusPlace?-1e4:(v[1]===category?-800:0)+Math.hypot(v[3]-ax,v[4]-az)
  items.sort((a,b)=>priority(a)-priority(b))
  const labels=items.map(v=>[v[2],v[3],v[4],v[1]==='公园'?5:v[1]==='商业'?70:41,v[1]==='公园'?'green':v[1]==='商业'?'shops':''])
- const sites=overview&&region>=0?ordered().filter(a=>a.zone===chosenZone).map(a=>[a.name,a.x,a.z,Math.max(...a.keys.map(k=>lookup(k).top)),'place']):[]
+ const sites=overview&&region>=0?northToSouth.filter(a=>a.zone===chosenZone).map(a=>[a.name,a.x,a.z,Math.max(...a.keys.map(k=>lookup(k).top)),'place']):[]
  const list=category==='住宅'?[...sites,...labels]:labels
  if(focusBlock&&overview)list.unshift([focusBlock.code,focusBlock.x,focusBlock.z,(focusBlock.objects[0]?.top||5)+5,'sel'])
  for(const [name,x,z,h,style] of list){
@@ -935,7 +940,6 @@ function directory(){
  $('lookup').placeholder=region>=0&&category!=='住宅'?'搜索'+category+'名称或街坊索引':'搜索楼盘、备案名或地址'
  if(region>=0)$('southNav').innerHTML=kinds.map(k=>'<button data-kind="'+k+'" aria-pressed="'+(category===k)+'">'+k+'</button>').join('')
  if(south)$('southNav').innerHTML=Object.entries(parts).map(([v,[n]])=>'<button data-part="'+v+'" aria-pressed="'+(southPart===v)+'">'+n+'</button>').join('')
- const zones=['全部','前滩','后滩','世博','前滩南','徐汇滨江北段','徐汇滨江南段']
  $('districts').innerHTML=zones.map(z=>'<button data-zone="'+z+'" aria-pressed="'+(z===chosenZone)+'">'+z+'</button>').join('')
  if(region>=0&&category!=='住宅'){bankDirectory(region);return}
  if(south&&['shops','parks'].includes(southPart)){
@@ -944,9 +948,9 @@ function directory(){
   $('results').innerHTML=entries.map(([name,x,z,d,g,desc])=>'<button data-place="'+name+'"><i style="background:'+(g==='parks'?'#609041':'#bd803a')+'"></i><div><b>'+name+'</b><small>'+desc+'</small></div><span>定位 ↗</span></button>').join('')+sourceButton
   $('results').scrollTop=0;return
  }
- const list=ordered().filter(a=>(!south||!['east','west'].includes(southPart)||a.south===parts[southPart][0])&&(chosenZone==='全部'||a.zone===chosenZone)&&cleanKey([a.name,a.alias,a.address,a.zone,a.south||'',a.south?a.models.map(m=>m.id).join(' '):''].join(' ')).includes(cleanKey($('lookup').value)))
+ const list=northToSouth.filter(a=>(!south||!['east','west'].includes(southPart)||a.south===parts[southPart][0])&&(chosenZone==='全部'||a.zone===chosenZone)&&cleanKey([a.name,a.alias,a.address,a.zone,a.south||'',a.south?a.models.map(m=>m.id).join(' '):''].join(' ')).includes(cleanKey($('lookup').value)))
  set('totalSites',list.length+' 个项目及分区'+(south?' · '+list.reduce((n,a)=>n+a.keys.length,0)+' 楼段':''))
- $('results').innerHTML=list.map(a=>'<button data-project="'+a.index+'"><i style="background:'+levels[a.grade]+'"></i><div><b>'+esc(a.name)+'</b><small>'+esc(a.south?'前滩南'+a.south+' · '+a.keys.length+' 楼段':a.zone)+' · '+a.grade+'</small></div><span title="距地图岸线约">'+Math.round(a.distance/10)*10+' m</span></button>').join('')||'<p>没有匹配项目，请换个关键词或板块。</p>'
+ $('results').innerHTML=list.map(a=>'<button data-project="'+a.index+'"><i style="background:'+levels[a.grade]+'">'+a.mapNo+'</i><div><b>'+esc(a.name)+'</b><small>'+esc(a.south?'前滩南'+a.south+' · '+a.keys.length+' 楼段':a.zone)+' · '+a.grade+'</small></div><span title="距地图岸线约">'+Math.round(a.distance/10)*10+' m</span></button>').join('')||'<p>没有匹配项目，请换个关键词或板块。</p>'
  const query=cleanKey($('lookup').value.trim())
  if(query&&(chosenZone==='全部'||region===1)&&cleanKey(mediaPlace[2]+' 188S-R-1 188S-R-3 汇智观云 bytedance').includes(query)){
   if(!list.length)$('results').replaceChildren()
@@ -966,15 +970,14 @@ function jumpTo(a,key){
 }
 
 let atlasBase='',highlight=0
-const num=i=>String(i+1).padStart(2,'0')
 const cleanKey=s=>s.toLowerCase().replace(/[·\s\-・]/g,'').replaceAll('云启滨江','澐启滨江')
 function atlas(latest=false){
  latest=latest===true
  if(!projects.some(a=>a===currentSite&&!filter&&(region==='全部'||region===a.zone)&&(band==='全部'||band===a.grade)&&(selectedYear==='全部'||+selectedYear===a.year))){filter='';region=band=selectedYear='全部'}
  if(latest){region=band=selectedYear='全部';filter='本次更新'}
- highlight=overview?ordered()[0].index:currentSite.index
- const lists=[['region','板块',['全部','前滩','后滩','前滩南','世博','徐汇滨江南段','徐汇滨江北段']],['band','精度',['全部','户型参考','楼栋轮廓','推演楼位']],['year','推售',['全部',2026,2025,2024,2023,2022,2021,2020]]]
- dialog('沿江新盘',(nextMode==='air'?'':'<p>选择项目进入'+(nextMode==='win'?'窗景':'规划对比')+'</p>')+'<div class="searchForm"><input type="search" id="findSite" placeholder="搜索楼盘、备案名、地址" aria-label="搜索沿江新盘">'+lists.map(([id,name,opts])=>'<select id="'+id+'" aria-label="'+name+'">'+opts.map(a=>opt(a,a==='全部'?'全部'+name:a)).join('')+'</select>').join('')+'</div><div id="atlasLine"><b id="count"></b><button id="lastNine">本次更新 · 9</button><button id="allSites">重置</button></div><div id="atlasBody"><div class="picture"><div id="atlasMap"></div><div id="spotlight"></div></div><div id="atlasList"></div></div><small class="boundary">含前滩南、世博拓展和徐汇滨江腹地参照。年份取可查的新房推售记录，非竣工年。距离取项目定位至地图岸线的直线距离。图号为索引，非工程楼号。</small>')
+ highlight=overview?northToSouth[0].index:currentSite.index
+ const lists=[['region','板块',zones],['band','精度',['全部','户型参考','楼栋轮廓','推演楼位']],['year','推售',['全部',2026,2025,2024,2023,2022,2021,2020]]]
+ dialog('沿江新盘',(nextMode==='air'?'':'<p>选择项目进入'+(nextMode==='win'?'窗景':'规划对比')+'</p>')+'<div class="searchForm"><input type="search" id="findSite" placeholder="搜索楼盘、备案名、地址" aria-label="搜索沿江新盘">'+lists.map(([id,name,opts])=>'<select id="'+id+'" aria-label="'+name+'">'+opts.map(a=>opt(a,a==='全部'?'全部'+name:a)).join('')+'</select>').join('')+'</div><div id="atlasLine"><b id="count"></b><button id="lastNine">本次更新 · 9</button><button id="allSites">重置</button></div><div id="atlasBody"><div class="picture"><div id="atlasMap"></div><div id="spotlight"></div></div><div id="atlasList"></div></div><small class="boundary">含前滩南、世博拓展和徐汇滨江腹地参照。年份取可查的新房推售记录，非竣工年。距离取项目定位至地图岸线的直线距离。图号按项目中心从北到南排列，筛选后保留原号。</small>')
  val('findSite',filter);val('region',region);val('band',band);val('year',selectedYear)
  $('findSite').oninput=$('region').onchange=$('band').onchange=$('year').onchange=()=>{filter=$('findSite').value;region=$('region').value;band=$('band').value;selectedYear=$('year').value;paintAtlas()}
  $('lastNine').onclick=()=>atlas(true)
@@ -994,10 +997,10 @@ function highlightSite(){
  $('spotlight').innerHTML=!a?'<small>试试更换关键词或重置筛选</small>':'<div><b>'+esc(a.name)+'</b><small>'+esc(a.zone)+' · '+esc(a.area)+'</small></div><button data-info="'+a.index+'">资料</button><button class="go" data-jump="'+a.index+'">进入 ↗</button>'
 }
 function paintAtlas(){
- let list=ordered().filter(a=>(region==='全部'||region===a.zone)&&(band==='全部'||band===a.grade)&&(selectedYear==='全部'||+selectedYear===a.year)&&cleanKey([a.name,a.alias,a.address,a.zone,a.trial?'本次更新':''].join(' ')).includes(cleanKey(filter)))
+ let list=northToSouth.filter(a=>(region==='全部'||region===a.zone)&&(band==='全部'||band===a.grade)&&(selectedYear==='全部'||+selectedYear===a.year)&&cleanKey([a.name,a.alias,a.address,a.zone,a.trial?'本次更新':''].join(' ')).includes(cleanKey(filter)))
  if(!list.some(a=>a.index===highlight))highlight=list[0]?.index??-1
- set('count',list.length+' / '+projects.length+' 条')
- $('atlasList').innerHTML=list.map(a=>'<div class="entry" id="entry'+a.index+'" data-index="'+a.index+'"><button data-focus="'+a.index+'"><i style="background:'+levels[a.grade]+'">'+num(a.index)+'</i><div><b>'+esc(a.name)+'</b><small>'+a.year+' · '+esc(a.zone)+' · '+a.grade+' · 约 '+Math.round(a.distance/10)*10+' m</small></div></button><button data-jump="'+a.index+'" aria-label="进入'+esc(a.name)+'">进入 ›</button></div>').join('')||'<p>没有匹配的项目。</p>'
+ set('count',list.length+' / '+projects.length+' · 北 → 南')
+ $('atlasList').innerHTML=list.map(a=>'<div class="entry" id="entry'+a.index+'" data-index="'+a.index+'"><button data-focus="'+a.index+'"><i style="background:'+levels[a.grade]+'">'+a.mapNo+'</i><div><b>'+esc(a.name)+'</b><small>'+a.year+' · '+esc(a.zone)+' · '+a.grade+' · 约 '+Math.round(a.distance/10)*10+' m</small></div></button><button data-jump="'+a.index+'" aria-label="进入'+esc(a.name)+'">进入 ›</button></div>').join('')||'<p>没有匹配的项目。</p>'
  if(!atlasBase)atlasBase=mapGround(-330,-260,8720,8680,true)+label(-2940,-2450,'徐汇滨江北段',185,'#69847c')+label(2100,-3010,'世博',250,'#69847c')+label(-2880,1080,'徐汇滨江南段',185,'#69847c')+label(2030,-1000,'后滩',280,'#69847c')+label(1720,1900,'前滩',280,'#69847c')+label(1810,3560,'前滩南',258,'#69847c')+label(3260,-4070,'N ↑',284)+label(-3550,3930,'1 km',220)+linePath([[-4050,3690],[-3050,3690]],28,'#526f6c')
  let spots=[],lines='',pins=''
  for(let a of list){
@@ -1009,7 +1012,7 @@ function paintAtlas(){
   }
   spots.push([x,z])
   if(Math.hypot(x-a.x,z-a.z)>200)lines+=linePath([[a.x,a.z],[x,z]],18,'#567c7c')+dot(a.x,a.z,46,'#25474b')
-  pins+='<g data-focus="'+a.index+'" data-index="'+a.index+'"><title>'+esc(a.name)+'</title>'+dot(x,z,215,levels[a.grade],'white',26)+label(x,z,num(a.index),218,'white',700)+'</g>'
+  pins+='<g data-focus="'+a.index+'" data-index="'+a.index+'"><title>'+esc(a.name)+'</title>'+dot(x,z,215,levels[a.grade],'white',26)+label(x,z,a.mapNo,218,'white',700)+'</g>'
  }
  $('atlasMap').innerHTML='<svg viewBox="-4690 -4600 8720 8680" aria-label="黄浦江两岸楼盘位置">'+atlasBase+lines+pins+'</svg>'
  highlightSite()
@@ -1128,7 +1131,7 @@ function priceSheet(a){
  function render(){
   const tabs=[['rooms','房号与价格'],...(hasRegister?[['official','官网批次']]:[]),['model','逐层户型'],...(archived.length?[['old','待核旧表']]:[])]
   const text=priceCount+' 条有价'+(hasRegister?'　·　已核对 '+ops.length+' 个开盘编号，覆盖 '+groups.reduce((n,g)=>n+g.c,0)+' 套住宅':'')
-  dialog('分户价表与户型','<div class="ledger"><select id="saleSite" aria-label="选择楼盘">'+ordered().map(p=>opt(p.index,p.name+' · '+(recordsFor(p).length||'待补价格'))).join('')+'</select><div class="switches">'+tabs.map(([k,t])=>'<button data-tab="'+k+'" aria-pressed="'+(state.tab===k)+'">'+t+'</button>').join('')+'</div><strong>'+esc(a.alias)+'　'+text+'</strong><div id="saleBody"></div><details><summary>价格来源与核对方法</summary><p>官网批次按预售证、开盘编号、门牌分组。分户单价取自下列公开价表或房天下。门牌核对指套数、总建面、最高最低报价与官网一致，且逐一核对室号。所有报价均为历史参考，不代表成交价。未按均价推算分户价格。户型图、左右和窗位仍可能为模拟。联列单户总价和历史转载总价按单价与建面折算。</p>'+
+  dialog('分户价表与户型','<div class="ledger"><select id="saleSite" aria-label="选择楼盘">'+northToSouth.map(p=>opt(p.index,p.mapNo+'  '+p.name+' · '+(recordsFor(p).length||'待补价格'))).join('')+'</select><div class="switches">'+tabs.map(([k,t])=>'<button data-tab="'+k+'" aria-pressed="'+(state.tab===k)+'">'+t+'</button>').join('')+'</div><strong>'+esc(a.alias)+'　'+text+'</strong><div id="saleBody"></div><details><summary>价格来源与核对方法</summary><p>官网批次按预售证、开盘编号、门牌分组。分户单价取自下列公开价表或房天下。门牌核对指套数、总建面、最高最低报价与官网一致，且逐一核对室号。所有报价均为历史参考，不代表成交价。未按均价推算分户价格。户型图、左右和窗位仍可能为模拟。联列单户总价和历史转载总价按单价与建面折算。</p>'+
     unique([...all,...old].map(b=>link(b.url,esc(b.building+' · '+(b.source||'房天下'))))).join('　')+'<p>'+a.links.filter(([n])=>/价表|户型|房源|楼栋/.test(n)).map(([n,u])=>link(u,esc(n))).join('　')+'</p></details></div>'+galleries(a))
   val('saleSite',a.index);$('saleSite').onchange=e=>priceSheet(projects[+e.target.value])
   for(const btn of $$('.ledger [data-tab]'))btn.onclick=()=>{resetFilters();state.tab=btn.dataset.tab;render()}

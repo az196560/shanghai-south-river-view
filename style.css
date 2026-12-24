@@ -86,7 +86,7 @@ body[data-mode=split] #look{left:50%}body[data-mode=split] #hud{display:none}
 .entry{display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #e7efec;padding:3px 0}
 .entry button:first-child{justify-content:flex-start;flex:1;text-align:left;padding:9px;gap:12px;white-space:normal}
 .entry b{font-size:15px}
-.entry i{font-size:12px;font-style:normal;color:white;width:27px;height:27px;display:grid;place-items:center;border-radius:50%;flex:none}
+.entry i,#results [data-project] i{font-size:12px;font-style:normal;color:white;width:27px;height:27px;display:grid;place-items:center;border-radius:50%;flex:none}
 .entry button:last-child{color:var(--accent);font-size:13px}
 .entry.active{background:#e6f2ee;border-radius:10px;border-color:transparent}
 .boundary{margin-top:12px}
